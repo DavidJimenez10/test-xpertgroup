@@ -17,15 +17,12 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph import END, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from backend.agents.formatter import create_formatter_node
 from backend.agents.problem_definer import ProblemDefinerAgent
 from backend.agents.technical_solver import create_technical_solver_node
 from backend.config import settings
-from backend.logs_config import (
-    get_agent_logger,
-    log_state_transition,
-)
+from backend.logs_config import get_agent_logger, log_state_transition
 from backend.state import ProposalGenerationState
-
 
 # =============================================================================
 # ORCHESTRATOR CLASS
@@ -45,10 +42,8 @@ class ProposalOrchestrator:
 
     Current agents:
     - Agent 1: Problem Definer (implemented)
-
-    Future agents:
-    - Agent 2: Technical Solver (to be implemented)
-    - Agent 3: Formatter (to be implemented)
+    - Agent 2: Technical Solver (implemented)
+    - Agent 3: Formatter (implemented)
     """
 
     def __init__(self, llm: BaseChatModel, config: settings = settings):
@@ -96,7 +91,10 @@ class ProposalOrchestrator:
 
         self.logger.info("Added node: technical_solver")
 
-        # TODO: Add Agent 3 (Formatter) in future implementation
+        # Agent 3: Formatter
+        workflow.add_node("formatter", create_formatter_node(self.llm))
+
+        self.logger.info("Added node: formatter")
 
         # =========================================================================
         # SET ENTRY POINT
@@ -135,10 +133,37 @@ class ProposalOrchestrator:
 
         self.logger.info("Added conditional edge: problem_definer -> technical_solver | END")
 
-        # Agent 2 -> End (frontend handles Phase 2 HITL)
-        workflow.add_edge("technical_solver", END)
+        # Agent 2 -> Conditional routing (based on ready_for_next_phase)
+        def route_after_phase2(state: ProposalGenerationState) -> Literal["formatter", "__end__"]:
+            """
+            Route after Technical Solver based on readiness for next phase.
 
-        self.logger.info("Added edge: technical_solver -> END")
+            If ready_for_next_phase is True, automatically advance to Phase 3 (Formatter).
+            Otherwise, end the workflow and let the frontend handle HITL feedback.
+
+            Args:
+                state: Current workflow state
+
+            Returns:
+                "formatter" to advance to Phase 3, "__end__" to wait for user feedback
+            """
+            if state.get("ready_for_next_phase", False):
+                state["current_phase"] = "phase_3"  # Advance to Phase 3
+                return "formatter"
+            return "__end__"  # Frontend handles HITL
+
+        workflow.add_conditional_edges(
+            "technical_solver",
+            route_after_phase2,
+            {"formatter": "formatter", "__end__": END}
+        )
+
+        self.logger.info("Added conditional edge: technical_solver -> formatter | END")
+
+        # Agent 3 -> End (final proposal is complete)
+        workflow.add_edge("formatter", END)
+
+        self.logger.info("Added edge: formatter -> END")
 
         # =========================================================================
         # COMPILE GRAPH
@@ -228,7 +253,7 @@ def create_initial_state(user_input: str) -> ProposalGenerationState:
         >>> orchestrator = ProposalOrchestrator(llm)
         >>> result = orchestrator.invoke(state)
     """
-    from backend.state import TechnicalSolution, FinalProposal
+    from backend.state import FinalProposal, TechnicalSolution
 
     return {
         # Input fields
@@ -334,7 +359,7 @@ def create_proposal_workflow(llm: BaseChatModel) -> ProposalOrchestrator:
     Example:
         >>> from langchain_openai import ChatOpenAI
         >>>
-        >>> llm = ChatOpenAI(model="gpt-4", temperature=0.7)
+        >>> llm = ChatOpenAI(model="gpt-5-nano", temperature=0.7)
         >>> workflow = create_proposal_workflow(llm)
         >>>
         >>> # Execute workflow
