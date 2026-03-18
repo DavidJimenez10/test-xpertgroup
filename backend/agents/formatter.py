@@ -146,6 +146,11 @@ class FormatterAgent:
         # Prepare context for LLM
         context = self._prepare_context(state)
 
+        self.logger.debug(f"Context prepared with {len(context.get('actors', []))} actors")
+        self.logger.debug(f"Technical solution exists: {context.get('technical_solution') is not None}")
+        if context.get('technical_solution'):
+            self.logger.debug(f"Architecture summary length: {len(context.get('technical_solution', {}).get('architecture_summary', ''))}")
+
         # Construct messages
         messages = [
             SystemMessage(content=system_prompt),
@@ -159,7 +164,17 @@ class FormatterAgent:
                 self.logger.warning("No LLM provided, returning mock response")
                 markdown_content = self._get_mock_response(state.get("user_input", ""))
             else:
+                self.logger.debug(f"Invoking LLM with {len(messages)} messages")
+                self.logger.debug(f"System message length: {len(messages[0].content)} chars")
+                self.logger.debug(f"Human message length: {len(messages[1].content)} chars")
+
                 response_message = self.llm.invoke(messages)
+
+                self.logger.debug(f"LLM response type: {type(response_message)}")
+                self.logger.debug(f"LLM response content type: {type(response_message.content)}")
+                self.logger.debug(f"LLM response content length: {len(response_message.content) if hasattr(response_message.content, '__len__') else 'N/A'}")
+                self.logger.debug(f"LLM raw response: {str(response_message.content)[:500]}...")
+
                 markdown_content = self._parse_llm_response(response_message.content)
 
             log_agent_thought(
@@ -253,6 +268,12 @@ class FormatterAgent:
         Returns:
             Cleaned Markdown content
         """
+        self.logger.debug(f"Parsing LLM response (length: {len(response_text) if response_text else 0})")
+
+        if not response_text:
+            self.logger.error("LLM returned empty response!")
+            return ""
+
         # Try to extract Markdown from code blocks (in case LLM wraps it)
         import re
 
@@ -260,11 +281,11 @@ class FormatterAgent:
         markdown_match = re.search(r"```(?:markdown)?\s*(.*?)\s*```", response_text, re.DOTALL)
         if markdown_match:
             content = markdown_match.group(1).strip()
-            self.logger.debug("Extracted Markdown from code block")
+            self.logger.debug(f"Extracted Markdown from code block: {len(content)} chars")
             return content
 
         # If no code blocks, return the whole response
-        self.logger.debug("Returning raw LLM response as Markdown")
+        self.logger.debug(f"Returning raw LLM response as Markdown: {len(response_text.strip())} chars")
         return response_text.strip()
 
     def _get_fallback_prompt(self) -> str:
