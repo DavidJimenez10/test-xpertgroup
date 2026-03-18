@@ -127,8 +127,10 @@ xpertgroup_ai_test/
 │   ├── orchestrator.py            # LangGraph workflow orchestration
 │   └── state.py                   # Typed State definition (Pydantic models)
 ├── frontend/
-│   ├── app.py                     # Streamlit UI (passive interface)
-│   └── components.py              # UI helpers and components
+│   ├── app.py                     # Streamlit UI application
+│   ├── components.py              # Reusable UI components
+│   ├── .env.example               # Frontend environment variables template
+│   └── README.md                  # Frontend-specific documentation
 ├── prompts/
 │   ├── v1/
 │   │   └── problem_definer_prompt.txt  # Problem Definer prompt template
@@ -163,46 +165,99 @@ xpertgroup_ai_test/
 - JSON-structured outputs with explicit schema definitions
 - Few-shot examples for consistent behavior
 
+**Frontend** (`frontend/`)
+- Streamlit-based user interface following passive interface pattern
+- Chat-based interaction for HITL workflow
+- Real-time agent thinking display and state visualization
+- Components for rendering actors, questions, assumptions, and progress
+- Session state management for workflow persistence
+- NO business logic - only displays state and captures user input
+
 ## Setup Instructions
 
 ### Prerequisites
 - Python 3.10+
-- [uv](https://github.com/astral-sh/uv) (recommended package manager)
+- [uv](https://github.com/astral-sh/uv) package manager
+- OpenAI API key (or compatible LLM provider)
 
-### Installation
+### Quick Start (5 minutes)
 
-1. **Clone the repository**
+1. **Clone and navigate to project**
    ```bash
    git clone <repository-url>
    cd xpertgroup_ai_test
    ```
 
-2. **Install dependencies with uv**
+2. **Install dependencies**
    ```bash
    uv sync
    ```
 
 3. **Configure environment variables**
+
+   Create `.env` file in project root:
    ```bash
    cp .env.example .env
    ```
 
-   Edit `.env` and configure:
-   - `MAX_FEEDBACK_ITERATIONS`: Maximum feedback rounds (default: 3)
-   - `LOG_LEVEL`: Logging verbosity (DEBUG, INFO, WARNING, ERROR)
-   - `LLM_MODEL`: Optional LLM model identifier
-   - API keys for your LLM provider (OpenAI, Anthropic, etc.)
+   Edit `.env` and add your OpenAI API key:
+   ```bash
+   OPENAI_API_KEY=sk-your-actual-api-key-here
+   ```
 
-### Verify Installation
+   Optional configurations:
+   - `LLM_MODEL`: Model to use (default: gpt-4)
+   - `LLM_TEMPERATURE`: Response creativity 0.0-2.0 (default: 0.7)
+   - `MAX_FEEDBACK_ITERATIONS`: Feedback rounds limit 1-10 (default: 3)
+   - `LOG_LEVEL`: Logging verbosity (default: INFO)
 
-Run tests to verify everything is working:
-```bash
-uv run pytest tests/ -v
-```
+4. **Start the application**
+   ```bash
+   uv run streamlit run frontend/app.py
+   ```
+
+   The UI will open automatically at `http://localhost:8501`
+
+5. **Verify installation**
+
+   Optional: Run tests to verify backend functionality:
+   ```bash
+   uv run pytest tests/ -v
+   ```
+
+### Environment Variables Reference
+
+**Required:**
+- `OPENAI_API_KEY`: Your OpenAI API key (get from https://platform.openai.com/api-keys)
+
+**Optional:**
+- `LLM_MODEL`: LLM model identifier (default: gpt-4)
+- `LLM_TEMPERATURE`: Response creativity 0.0-2.0 (default: 0.7)
+- `MAX_FEEDBACK_ITERATIONS`: Maximum feedback rounds 1-10 (default: 3)
+- `LOG_LEVEL`: DEBUG, INFO, WARNING, ERROR, CRITICAL (default: INFO)
+- `PROMPTS_BASE_PATH`: Path to prompt templates (default: prompts)
+- `LOGS_PATH`: Path to log files (default: logs)
 
 ## Usage
 
-### Start the Frontend
+### Using the Web Interface
+
+The Streamlit UI provides a chat-based interface for interacting with the system:
+
+1. **Welcome Screen**: Enter your business problem description
+2. **Clarification Cycle**: The agent asks 3-5 questions to understand your needs
+3. **Iteration**: Provide feedback and answers to refine understanding
+4. **Results**: View structured problem definition with actors, inputs, outputs, and assumptions
+
+The interface displays:
+- 💬 Conversation history with agent messages
+- 🧠 Agent thinking process (in sidebar)
+- 📊 Progress indicators (iteration count)
+- 👥 Identified stakeholders and their interests
+- ❓ Clarification questions with feedback input
+- 📋 Complete problem context and assumptions
+
+### Starting the Application
 
 ```bash
 uv run streamlit run frontend/app.py
@@ -316,6 +371,12 @@ When updating prompts:
    - Validate outputs (Markdown/Mermaid formats, JSON schemas)
    - Unit tests per agent
    - Regression tests for prompt versions
+
+5. **Passive UI Pattern**
+   - Frontend only reads/displays state
+   - Frontend only captures user input
+   - All business logic resides in backend agents
+   - UI framework (Streamlit) is replaceable without backend changes
 
 ## Observability
 
@@ -440,6 +501,22 @@ uv run pytest --cov=backend --cov=frontend --cov-report=html
 - Check `MAX_FEEDBACK_ITERATIONS` in `.env` (default: 3)
 - Review prompt to ensure it's being specific enough
 - Verify `ready_for_next_phase` logic in orchestrator
+
+**Issue**: Frontend won't start
+- Verify `uv sync` has been run to install dependencies
+- Check that `OPENAI_API_KEY` is set in `.env` file
+- Ensure Python 3.10+ is being used
+- Try clearing Streamlit cache: `streamlit cache clear`
+
+**Issue**: UI shows "Workflow not initialized"
+- Verify `OPENAI_API_KEY` in `.env` file is valid
+- Check API key has sufficient credits at https://platform.openai.com/account/usage
+- Restart Streamlit after updating `.env`
+
+**Issue**: Chat interface not updating
+- Click "Start Over" in sidebar to reset session state
+- Refresh browser page (Ctrl+R or Cmd+R)
+- Check browser console for JavaScript errors
 
 ## Contributing
 
