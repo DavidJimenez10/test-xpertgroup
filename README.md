@@ -188,12 +188,31 @@ xpertgroup_ai_test/
 
 **Frontend** (`frontend/`)
 - Streamlit-based user interface following passive interface pattern
-- Chat-based interaction for HITL workflow
+- Chat-based interaction for HITL workflow across both Phase 1 and Phase 2
 - Real-time agent thinking display and state visualization
-- Components for rendering actors, questions, assumptions, and progress
 - Session state management for workflow persistence
 - NO business logic - only displays state and captures user input
 - **Important**: Automatically configures Python path to resolve imports from `backend/` modules
+
+**Phase 1 Components**:
+- `render_actors()`: Stakeholder cards with roles and interests
+- `render_questions()`: Clarification questions display
+- `render_assumptions()`: Agent assumptions with validation
+- `render_problem_context()`: Scope boundaries and objectives
+
+**Phase 2 Components**:
+- `render_technical_solution_details()`: Full technical solution expander with architecture, risks, Mermaid diagram, and assumptions
+- `render_mermaid_diagram()`: Architecture diagram rendering via markdown code blocks
+- `render_solution_questions()`: Technical question formatting for chat display
+- `render_technical_risks_summary()`: Risk analysis with severity tags (🔴alta, 🟡media, 🟢baja)
+
+**Frontend Handlers** (`frontend/app.py`)
+- `handle_initial_submission()`: Routes to Phase 1 or Phase 2 based on workflow result
+- `handle_phase2_transition()`: Manages automatic Phase 1 → Phase 2 transition
+- `handle_feedback_submission()`: Routes to correct handler based on `current_phase`
+- `handle_solution_feedback_submission()`: Processes Phase 2 feedback, updates `solution_feedback_history`
+- `execute_workflow_stream()`: Executes workflow with state streaming
+- `handle_reset()`: Clears session state for fresh start
 
 ## Setup Instructions
 
@@ -276,20 +295,41 @@ xpertgroup_ai_test/
 The Streamlit UI provides a chat-based interface for interacting with the system:
 
 1. **Welcome Screen**: Enter your business problem description
-2. **Phase 1 - Clarification**: Agent 1 asks 3-5 questions to understand your needs
-3. **Phase 2 - Solution Design**: Agent 2 proposes technical architecture and asks for feedback
+2. **Phase 1 - Problem Definition**: Agent 1 asks 3-5 questions to understand your needs
+   - Identifies stakeholders, system inputs/outputs, scope boundaries
+   - Makes explicit assumptions for validation
+   - Iterates until sufficient information gathered
+3. **Phase 2 - Solution Design** (Automatic Transition): Agent 2 proposes technical architecture
+   - **Automatic**: When Phase 1 completes, automatically advances to Phase 2
+   - Displays architecture summary in chat
+   - Shows technical risks with severity levels (alta/media/baja)
+   - Presents Mermaid architecture diagram
+   - Generates 3-5 technical clarification questions (HITL)
+   - Iterates with your feedback until solution approved
 4. **Results**: View complete proposal with actors, solution, risks, and diagrams
 
-The interface displays:
-- 💬 Conversation history with agent messages
-- 🧠 Agent thinking process (in sidebar)
-- 📊 Progress indicators (current phase, iteration count)
-- 👥 Identified stakeholders and their interests
-- ❓ Clarification questions with feedback input
-- 📋 Complete problem context and assumptions
-- 🏗️ Technical solution with architecture description
-- ⚠️ Risk analysis with mitigation strategies
+**Phase 2 Features**:
+- 🏗️ Architecture overview with detailed description
+- ⚠️ Risk analysis with mitigation strategies (side-by-side display)
 - 📊 Mermaid architecture diagrams
+- 💭 Technical assumptions and constraints
+- 🤔 Technical questions on architecture, technology stack, scalability, deployment
+- 🔄 HITL iteration to refine solution based on your feedback
+
+The interface displays:
+- 💬 Conversation history with all agent messages (Phase 1 and Phase 2)
+- 🧠 Agent thinking process (in sidebar)
+- 📊 Progress indicators (current phase with icons, iteration count)
+  - 📝 Phase 1: Problem Definition
+  - 🏗️ Phase 2: Technical Solution
+  - 📄 Phase 3: Formatting (coming soon)
+- 👥 Identified stakeholders and their interests (Phase 1)
+- ❓ Clarification questions with feedback input (Phase 1) or technical questions (Phase 2)
+- 📋 Complete problem context and assumptions (Phase 1)
+- 🏗️ Technical solution with architecture description (Phase 2)
+- ⚠️ Risk analysis with severity tags: 🔴alta, 🟡media, 🟢baja (Phase 2)
+- 📊 Mermaid architecture diagrams (Phase 2)
+- 🔍 Expander with full technical details (Phase 2)
 
 ### Starting the Application
 
@@ -486,6 +526,32 @@ print(result['clarification_questions'])
 "
 ```
 
+### Adding Frontend Support for a New Agent Phase
+
+1. Create UI components in `frontend/components.py`:
+   - Render functions for agent outputs (questions, solutions, diagrams)
+   - Formatting helpers for chat messages
+   - Expander components for detailed views
+
+2. Add handlers in `frontend/app.py`:
+   - Transition handler: `handle_phaseX_transition()`
+   - Feedback handler: `handle_phaseX_feedback_submission()`
+   - Update routing logic in `handle_feedback_submission()`
+
+3. Update `main()` UI flow:
+   - Add phase status display in sidebar with icon
+   - Add conditional rendering based on `current_phase`
+   - Update feedback form to use phase-specific questions and handler
+
+4. Update imports in `frontend/app.py`:
+   - Import new components from `components.py`
+
+5. Test end-to-end:
+   - Verify automatic phase transitions work
+   - Test feedback loop iteration
+   - Validate UI displays correctly
+   - Check state persistence across phases
+
 ## Testing
 
 ### Run All Tests
@@ -579,6 +645,47 @@ uv run pytest --cov=backend --cov=frontend --cov-report=html
 - Click "Start Over" in sidebar to reset session state
 - Refresh browser page (Ctrl+R or Cmd+R)
 - Check browser console for JavaScript errors
+
+**Issue**: Phase 2 not starting after Phase 1 completion
+- **Cause**: Backend `ready_for_next_phase` flag not set or frontend not detecting transition
+- **Solution**:
+  1. Check that Agent 1 set `ready_for_next_phase=True` in state
+  2. Verify `current_phase="phase_2"` in state after workflow execution
+  3. Review logs for "Transitioned to Phase 2" message
+  4. Check `handle_phase2_transition()` in `frontend/app.py` is called
+
+**Issue**: Solution questions not displaying in Phase 2
+- **Cause**: `technical_solution.solution_questions` is empty or not populated
+- **Solution**:
+  1. Verify Agent 2 generated questions in backend logs
+  2. Check `solution_feedback_history` is separate from `feedback_history`
+  3. Ensure `render_solution_questions()` is called in handler
+  4. Review technical_solver_prompt.txt for question generation logic
+
+**Issue**: Mermaid diagram not rendering
+- **Cause**: Invalid Mermaid syntax or markdown rendering issue
+- **Solution**:
+  1. Check diagram syntax in `technical_solution.mermaid_diagram`
+  2. Validate syntax in [Mermaid Live Editor](https://mermaid.live)
+  3. Ensure diagram uses basic syntax (graph TD/LR, nodes, edges)
+  4. Check browser console for JavaScript errors
+  5. Verify `render_mermaid_diagram()` is using markdown code blocks
+
+**Issue**: Wrong feedback handler being used (Phase 1 vs Phase 2)
+- **Cause**: `current_phase` not set correctly in state
+- **Solution**:
+  1. Verify `current_phase="phase_2"` in state during Phase 2
+  2. Check routing logic in `handle_feedback_submission()`
+  3. Ensure Phase 2 uses `solution_feedback_history` (not `feedback_history`)
+  4. Review agent logs for phase transitions
+
+**Issue**: Technical solution details not showing in expander
+- **Cause**: `technical_solution` object is empty or None
+- **Solution**:
+  1. Check that Agent 2 completed successfully (no errors in logs)
+  2. Verify `technical_solution` field is populated in state
+  3. Ensure all 7 fields present: architecture_summary, architecture_description, technical_risks, risk_mitigations, mermaid_diagram, solution_questions, solution_assumptions
+  4. Check `render_technical_solution_details()` is being called
 
 ## Contributing
 
