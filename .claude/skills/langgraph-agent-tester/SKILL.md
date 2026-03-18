@@ -10,7 +10,7 @@ This skill creates robust, state-aware test suites for LangGraph multi-agent wor
 1. Read the provided LangGraph architecture or user request to identify state schemas (`TypedDict` or `Pydantic`), nodes, edges, and `interrupt` points.
 2. Generate **State Persistence Tests** using LangGraph's `checkpointer` to simulate pausing the graph, manually updating the state via user input, and resuming execution.
 3. Generate **Contract Tests** that isolate specific nodes and validate their structural output against strict Pydantic schemas (ignoring non-deterministic text).
-4. Generate a **Constrained LLM-as-a-Judge Evaluation** using a "Golden Dataset" approach. To avoid testing overhead, configure the Judge to use a fast, lightweight model (e.g., `gpt-5-nanoo-mini`, `claude-3-haiku`) with a strict **binary output (True/False or 1/0)** for each specific domain (e.g., Coherence, Markdown Formatting, Consultant Tone). Do NOT use complex grading scales.
+4. Generate a **Constrained LLM-as-a-Judge Evaluation** using a "Golden Dataset" approach. To avoid testing overhead, configure the Judge to use a fast, lightweight model (e.g., `gpt-5.4-minio-mini`, `claude-3-haiku`) with a strict **binary output (True/False or 1/0)** for each specific domain (e.g., Coherence, Markdown Formatting, Consultant Tone). Do NOT use complex grading scales.
 5. Output the complete test suite following the exact structure defined in the Output Format section.
 
 ## Output Format
@@ -91,7 +91,7 @@ def test_proposal_quality_and_structure(golden_dataset_input, graph_app):
     agent_output = graph_app.invoke({"input": golden_dataset_input})["final_proposal"]
     
     # Set up a fast, low-overhead Judge (e.g., 4o-mini, temperature=0)
-    judge_llm = ChatOpenAI(model="gpt-5-nanoo-mini", temperature=0).with_structured_output(EvaluationResult)
+    judge_llm = ChatOpenAI(model="gpt-5.4-minio-mini", temperature=0).with_structured_output(EvaluationResult)
     
     prompt = PromptTemplate.from_template(
         "Evaluate the following proposal against strict binary criteria.\n\n"

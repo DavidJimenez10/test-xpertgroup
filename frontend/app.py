@@ -32,8 +32,9 @@ from components import (render_actors, render_agent_thinking,
                         render_assumptions, render_feedback_input,
                         render_final_proposal, render_initial_input,
                         render_iteration_progress, render_message_history,
-                        render_phase_status, render_questions,
-                        render_solution_questions, render_state_summary,
+                        render_phase_status, render_problem_context,
+                        render_questions, render_solution_questions,
+                        render_state_summary,
                         render_technical_solution_details,
                         render_welcome_message)
 
@@ -94,7 +95,7 @@ def init_session_state() -> None:
             st.session_state.workflow = None
             return
 
-        model = os.getenv("LLM_MODEL", "gpt-5-nano")
+        model = os.getenv("LLM_MODEL", "gpt-5.4-mini")
         temperature = float(os.getenv("LLM_TEMPERATURE", "0.7"))
 
         llm = ChatOpenAI(
@@ -718,6 +719,35 @@ def main() -> None:
                     if final_proposal and final_proposal.markdown_content:
                         st.markdown("### 📄 Propuesta Final")
                         render_final_proposal(final_proposal)
+
+                        st.markdown("---")
+
+                        # Add expanders for detailed information from Phase 1 and Phase 2
+                        st.markdown("### 🔍 Detalles Adicionales")
+
+                        # Phase 1: Problem Context Details
+                        problem_context = current_state.get("problem_context")
+                        if problem_context:
+                            with st.expander("📋 Ver Contexto del Problema (Fase 1)", expanded=False):
+                                render_problem_context(problem_context)
+
+                                # Also show actors if available
+                                actors = current_state.get("actors")
+                                if actors:
+                                    st.markdown("#### 👥 Actores Identificados")
+                                    render_actors(actors)
+
+                                # Show assumptions if available
+                                assumptions = current_state.get("assumptions")
+                                if assumptions:
+                                    st.markdown("#### 💭 Suposiciones")
+                                    render_assumptions(assumptions)
+
+                        # Phase 2: Technical Solution Details
+                        technical_solution = current_state.get("technical_solution")
+                        if technical_solution:
+                            with st.expander("🔧 Ver Detalles de Solución Técnica (Fase 2)", expanded=False):
+                                render_technical_solution_details(technical_solution)
 
                 # Phase 1 Problem Definition
                 st.markdown("### 📊 Final Problem Definition")

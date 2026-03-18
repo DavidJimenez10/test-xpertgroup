@@ -190,7 +190,7 @@ The frontend uses existing backend functions without modifications:
 from backend.orchestrator import create_proposal_workflow
 from langchain_openai import ChatOpenAI
 
-llm = ChatOpenAI(model="gpt-5-nano", temperature=0.7)
+llm = ChatOpenAI(model="gpt-5.4-mini", temperature=0.7)
 workflow = create_proposal_workflow(llm)
 ```
 

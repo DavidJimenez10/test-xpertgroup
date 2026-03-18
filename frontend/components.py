@@ -438,21 +438,49 @@ def render_technical_solution_details(solution: TechnicalSolution) -> None:
 
 def render_mermaid_diagram(diagram_code: str) -> None:
     """
-    Render Mermaid diagram using Streamlit markdown.
+    Render Mermaid diagram interactively using mermaid.ink API.
 
     Args:
         diagram_code: Mermaid diagram syntax string
 
     Display:
-    - Mermaid diagram rendered via markdown code block
+    - Interactive Mermaid diagram rendered as HTML image
+    - Fallback to code block if rendering fails
     """
-    # Wrap in mermaid code block for markdown rendering
-    mermaid_md = f"""
+    import urllib.parse
+
+    # Try interactive rendering using mermaid.ink
+    try:
+        # URL encode the diagram code
+        encoded_diagram = urllib.parse.quote(diagram_code)
+
+        # Generate mermaid.ink URL
+        # Using the SVG API for better quality
+        mermaid_url = f"https://mermaid.ink/img/{encoded_diagram}"
+
+        # Render as HTML image
+        st.image(
+            mermaid_url,
+            caption="Diagrama de Arquitectura (generado con Mermaid)",
+            use_container_width=True
+        )
+
+        # Also show the code in an expander for users who want to copy/edit it
+        with st.expander("📋 Ver código Mermaid (clic para copiar/editar)"):
+            st.code(diagram_code, language="mermaid")
+
+    except Exception as e:
+        # Fallback to code block if interactive rendering fails
+        st.warning(f"⚠️ No se pudo renderizar el diagrama interactivamente: {str(e)}")
+        st.info("ℹ️ Mostrando el código del diagrama en su lugar:")
+
+        # Wrap in mermaid code block for markdown rendering
+        mermaid_md = f"""
 ```mermaid
 {diagram_code}
 ```
-    """
-    st.markdown(mermaid_md, unsafe_allow_html=True)
+        """
+        st.markdown(mermaid_md, unsafe_allow_html=True)
 
 
 def render_solution_questions(questions: list[str]) -> str:
