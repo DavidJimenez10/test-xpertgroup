@@ -253,7 +253,7 @@ xpertgroup_ai_test/
    ```
 
    Optional configurations:
-   - `LLM_MODEL`: Model to use (default: gpt-4)
+   - `LLM_MODEL`: Model to use (default: gpt-5-nano)
    - `LLM_TEMPERATURE`: Response creativity 0.0-2.0 (default: 0.7)
    - `MAX_FEEDBACK_ITERATIONS`: Feedback rounds limit 1-10 (default: 3)
    - `LOG_LEVEL`: Logging verbosity (default: INFO)
@@ -281,7 +281,7 @@ xpertgroup_ai_test/
 - `OPENAI_API_KEY`: Your OpenAI API key (get from https://platform.openai.com/api-keys)
 
 **Optional:**
-- `LLM_MODEL`: LLM model identifier (default: gpt-4)
+- `LLM_MODEL`: LLM model identifier (default: gpt-5-nano)
 - `LLM_TEMPERATURE`: Response creativity 0.0-2.0 (default: 0.7)
 - `MAX_FEEDBACK_ITERATIONS`: Maximum feedback rounds 1-10 (default: 3)
 - `LOG_LEVEL`: DEBUG, INFO, WARNING, ERROR, CRITICAL (default: INFO)
@@ -352,7 +352,7 @@ from langchain_openai import ChatOpenAI
 from backend.orchestrator import create_proposal_workflow, create_initial_state, add_user_feedback
 
 # Initialize workflow with LLM
-llm = ChatOpenAI(model="gpt-4", temperature=0.7)
+llm = ChatOpenAI(model="gpt-5-nano", temperature=0.7)
 workflow = create_proposal_workflow(llm)
 
 # Start with user input
@@ -518,7 +518,7 @@ uv run python -c "
 from backend.orchestrator import create_proposal_workflow, create_initial_state
 from langchain_openai import ChatOpenAI
 
-llm = ChatOpenAI(model='gpt-4', temperature=0.7)
+llm = ChatOpenAI(model='gpt-5-nano', temperature=0.7)
 workflow = create_proposal_workflow(llm)
 state = create_initial_state('I need a CRM system')
 result = workflow.invoke(state)
