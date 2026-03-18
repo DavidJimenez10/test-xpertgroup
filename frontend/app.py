@@ -18,11 +18,15 @@ from pathlib import Path
 from typing import Generator
 
 import streamlit as st
+from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 
 # Add project root to Python path for absolute imports
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
+
+# Load environment variables from .env file
+load_dotenv()
 
 from components import (render_actors, render_agent_thinking,
                         render_assumptions, render_feedback_input,
@@ -57,7 +61,29 @@ def init_session_state() -> None:
     - messages: Chat message history
     - awaiting_feedback: Whether waiting for user feedback
     - agent_thoughts: List of agent thoughts for display
+
+    Note:
+        All session state attributes are initialized BEFORE the API key check
+        to ensure they exist even when the API key is missing.
     """
+    # Initialize all basic session state attributes first
+    # This ensures they exist even if workflow initialization fails
+    if "current_state" not in st.session_state:
+        st.session_state.current_state = None
+
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
+
+    if "awaiting_feedback" not in st.session_state:
+        st.session_state.awaiting_feedback = False
+
+    if "agent_thoughts" not in st.session_state:
+        st.session_state.agent_thoughts = []
+
+    if "iteration_count" not in st.session_state:
+        st.session_state.iteration_count = 0
+
+    # Now initialize workflow (requires API key)
     if "workflow" not in st.session_state:
         # Initialize LLM from environment or default
         api_key = os.getenv("OPENAI_API_KEY")
@@ -77,21 +103,6 @@ def init_session_state() -> None:
 
         st.session_state.workflow = create_proposal_workflow(llm)
         logger.info(f"Workflow initialized with LLM: {model}")
-
-    if "current_state" not in st.session_state:
-        st.session_state.current_state = None
-
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
-
-    if "awaiting_feedback" not in st.session_state:
-        st.session_state.awaiting_feedback = False
-
-    if "agent_thoughts" not in st.session_state:
-        st.session_state.agent_thoughts = []
-
-    if "iteration_count" not in st.session_state:
-        st.session_state.iteration_count = 0
 
 
 # ==============================================================================
@@ -336,7 +347,7 @@ def main() -> None:
 
         # Phase status
         st.markdown("### Progress")
-        current_state = st.session_state.current_state
+        current_state = st.session_state.get("current_state")
         if current_state:
             ready = current_state.get("ready_for_next_phase", False)
             render_phase_status("Problem Definition", ready)
