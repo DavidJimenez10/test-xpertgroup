@@ -16,7 +16,7 @@ import streamlit as st
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
-from backend.state import Actor, ProposalGenerationState
+from backend.state import Actor, ProposalGenerationState, TechnicalSolution
 
 # ==============================================================================
 # WELCOME COMPONENTS
@@ -378,6 +378,132 @@ def render_state_summary(state: ProposalGenerationState) -> None:
 
 
 # ==============================================================================
+# PHASE 2: TECHNICAL SOLUTION COMPONENTS
+# ==============================================================================
+
+
+def render_technical_solution_details(solution: TechnicalSolution) -> None:
+    """
+    Render detailed technical solution in expander.
+
+    Args:
+        solution: TechnicalSolution object from Agent 2
+
+    Display:
+    - Expander with architecture description
+    - Technical risks with severity tags (side-by-side with mitigations)
+    - Mermaid architecture diagram
+    - Technical assumptions
+    """
+    with st.expander("🔍 Ver Detalles de Solución Técnica", expanded=False):
+        # Architecture Description
+        st.subheader("🏗️ Arquitectura")
+        st.markdown(solution.architecture_description)
+
+        # Technical Risks & Mitigations (side-by-side)
+        col1, col2 = st.columns(2)
+        with col1:
+            st.subheader("⚠️ Riesgos Técnicos")
+            for risk in solution.technical_risks:
+                severity_emoji = {
+                    "alta": "🔴",
+                    "media": "🟡",
+                    "baja": "🟢"
+                }.get(risk["severity"], "⚪")
+                st.markdown(
+                    f"{severity_emoji} **{risk['risk']}**\n"
+                    f"- *Severidad*: {risk['severity']}\n"
+                    f"- *Categoría*: {risk['category']}"
+                )
+
+        with col2:
+            st.subheader("🛡️ Estrategias de Mitigación")
+            for mitigation in solution.risk_mitigations:
+                st.markdown(
+                    f"**{mitigation['mitigation']}**\n"
+                    f"- *Addresses*: {mitigation['addresses']}"
+                )
+
+        # Mermaid Diagram
+        if solution.mermaid_diagram:
+            st.subheader("📊 Diagrama de Arquitectura")
+            render_mermaid_diagram(solution.mermaid_diagram)
+
+        # Assumptions
+        if solution.solution_assumptions:
+            st.subheader("💭 Suposiciones Técnicas")
+            for assumption in solution.solution_assumptions:
+                st.markdown(f"- {assumption}")
+
+
+def render_mermaid_diagram(diagram_code: str) -> None:
+    """
+    Render Mermaid diagram using Streamlit markdown.
+
+    Args:
+        diagram_code: Mermaid diagram syntax string
+
+    Display:
+    - Mermaid diagram rendered via markdown code block
+    """
+    # Wrap in mermaid code block for markdown rendering
+    mermaid_md = f"""
+```mermaid
+{diagram_code}
+```
+    """
+    st.markdown(mermaid_md, unsafe_allow_html=True)
+
+
+def render_solution_questions(questions: list[str]) -> str:
+    """
+    Format solution questions for chat message.
+
+    Args:
+        questions: List of clarification questions
+
+    Returns:
+        Formatted string for chat display
+    """
+    if not questions:
+        return ""
+
+    formatted = "🤔 **Consultas sobre la arquitectura:**\n\n"
+    for i, question in enumerate(questions, 1):
+        formatted += f"{i}. {question}\n"
+
+    return formatted
+
+
+def render_technical_risks_summary(risks: list[dict]) -> str:
+    """
+    Create compact summary of risks for chat display.
+
+    Args:
+        risks: List of risk dictionaries
+
+    Returns:
+        Formatted string with risk count and severity breakdown
+    """
+    if not risks:
+        return "No se identificaron riesgos críticos."
+
+    severity_count = {}
+    for risk in risks:
+        severity = risk["severity"]
+        severity_count[severity] = severity_count.get(severity, 0) + 1
+
+    summary = f"📊 **Análisis de Riesgos:** {len(risks)} riesgos identificados\n"
+
+    for severity in ["alta", "media", "baja"]:
+        if severity in severity_count:
+            emoji = {"alta": "🔴", "media": "🟡", "baja": "🟢"}[severity]
+            summary += f"{emoji} {severity.capitalize()}: {severity_count[severity]}\n"
+
+    return summary
+
+
+# ==============================================================================
 # PROGRESS INDICATOR COMPONENTS
 # ==============================================================================
 
@@ -452,26 +578,52 @@ def render_initial_input() -> str:
     return user_input
 
 
-def render_feedback_input() -> str:
+def render_feedback_input(
+    questions: list[str],
+    handler: callable,
+    placeholder: str = "Escribe tu feedback aquí...",
+    submit_label: str = "Enviar Feedback"
+) -> None:
     """
-    Render input field for user feedback on clarification questions.
+    Render feedback input form.
 
-    Returns:
-        User's feedback string (empty if not submitted)
+    Args:
+        questions: List of questions to display
+        handler: Function to call when form submitted
+        placeholder: Textarea placeholder text
+        submit_label: Submit button label
 
     Display:
-    - Text area with questions visible
+    - Questions display (if any)
+    - Textarea for feedback
     - Submit button
-    - Instructions
     """
-    st.markdown("### 💬 Your Feedback")
-    st.info("Please answer the clarification questions above to help me better understand your needs.")
+    st.markdown("### 📝 Feedback")
 
-    feedback = st.text_area(
-        "Your answers and any additional information:",
-        placeholder="Provide your answers here...",
-        height=120,
-        key="feedback_input"
+    # Display questions
+    if questions:
+        for i, question in enumerate(questions, 1):
+            st.markdown(f"**{i}.** {question}")
+
+    # Feedback textarea
+    st.text_area(
+        label="Tu Respuesta",
+        key="feedback_input",
+        placeholder=placeholder,
+        height=150,
+        help="Sé específico para ayudar al agente a mejorar la propuesta"
     )
 
-    return feedback
+    # Submit button
+    submit_button = st.button(
+        submit_label,
+        type="primary",
+        use_container_width=True
+    )
+
+    if submit_button:
+        if not st.session_state.feedback_input:
+            st.warning("⚠️ Por favor proporciona tu feedback antes de enviar.")
+        else:
+            handler()
+            st.rerun()

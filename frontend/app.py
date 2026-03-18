@@ -32,7 +32,8 @@ from components import (render_actors, render_agent_thinking,
                         render_assumptions, render_feedback_input,
                         render_initial_input, render_iteration_progress,
                         render_message_history, render_phase_status,
-                        render_questions, render_state_summary,
+                        render_questions, render_solution_questions,
+                        render_state_summary, render_technical_solution_details,
                         render_welcome_message)
 
 from backend.config import settings
@@ -202,9 +203,16 @@ def handle_initial_submission(user_input: str) -> None:
             st.error(f"❌ Error: {str(e)}")
             return
 
-    # Check if feedback is needed
+    # Check if feedback is needed OR if workflow advanced to Phase 2
     current_state = st.session_state.current_state
-    if current_state and should_request_feedback(current_state):
+    current_phase = current_state.get("current_phase", "phase_1") if current_state else "phase_1"
+
+    # NEW: Check if workflow automatically advanced to Phase 2
+    if current_phase == "phase_2":
+        # Automatic transition to Phase 2
+        handle_phase2_transition()
+        logger.info("Automatically transitioned to Phase 2 after workflow execution")
+    elif current_state and should_request_feedback(current_state):
         # MECANISMO DE SEGURIDAD D: Validar que clarification_questions sea una lista
         questions = current_state.get("clarification_questions", [])
         if not isinstance(questions, list):
@@ -231,6 +239,59 @@ def handle_initial_submission(user_input: str) -> None:
         st.success("✅ Analysis complete!")
 
 
+def handle_phase2_transition() -> None:
+    """
+    Handle automatic transition from Phase 1 to Phase 2.
+
+    Displays technical solution summary and prompts for solution feedback.
+
+    Actions:
+    - Add success message to chat
+    - Display architecture summary
+    - Show solution questions if present
+    - Set awaiting_feedback flag
+    - Log transition in agent thoughts
+    """
+    state = st.session_state.current_state
+    solution = state.get("technical_solution")
+
+    if not solution or not solution.architecture_summary:
+        logger.error("Technical solution not found in state during Phase 2 transition")
+        st.error("❌ Error: Technical solution not found in state")
+        return
+
+    # Add success message to chat
+    st.session_state.messages.append({
+        "role": "agent",
+        "content": (
+            f"✅ **Fase 1 Completada**\n\n"
+            f"He analizado tu requerimiento y diseñado una solución técnica.\n\n"
+            f"📋 **Resumen de Arquitectura:**\n{solution.architecture_summary}\n\n"
+        )
+    })
+
+    # Add solution questions if present
+    if solution.solution_questions:
+        questions_text = render_solution_questions(solution.solution_questions)
+        st.session_state.messages.append({
+            "role": "agent",
+            "content": questions_text
+        })
+
+    # Set awaiting feedback flag
+    st.session_state.awaiting_feedback = True
+
+    # Add transition to agent thoughts log
+    st.session_state.agent_thoughts.append({
+        "phase": "Phase 1 → Phase 2 Transition",
+        "thought": f"Automatically advanced to Phase 2. "
+                   f"Solution has {len(solution.solution_questions)} questions, "
+                   f"{len(solution.technical_risks)} risks identified."
+    })
+
+    logger.info("Transitioned to Phase 2 (Technical Solution)")
+
+
 def handle_feedback_submission(feedback: str) -> None:
     """
     Handle submission of user feedback on clarification questions.
@@ -239,11 +300,9 @@ def handle_feedback_submission(feedback: str) -> None:
         feedback: User's feedback/answers
 
     Actions:
-    - Add user message to chat history
-    - Update state with feedback
-    - Increment iteration count
-    - Re-execute workflow ONCE
-    - Update session state
+    - Route to appropriate handler based on current phase
+    - Phase 1: Handle problem definition feedback
+    - Phase 2: Handle solution feedback (via handle_solution_feedback_submission)
     """
     if not feedback or not feedback.strip():
         st.warning("⚠️ Please provide feedback before submitting.")
@@ -253,6 +312,15 @@ def handle_feedback_submission(feedback: str) -> None:
         st.error("⚠️ No current state. Cannot process feedback.")
         return
 
+    # NEW: Route to appropriate handler based on current phase
+    current_phase = st.session_state.current_state.get("current_phase", "phase_1")
+    if current_phase == "phase_2":
+        # Phase 2 feedback - route to solution feedback handler
+        logger.info("Routing to Phase 2 solution feedback handler")
+        handle_solution_feedback_submission(feedback)
+        return
+
+    # Phase 1 feedback - continue with existing logic
     # MECANISMO DE SEGURIDAD A: Validar límite de iteraciones ANTES de procesar
     if st.session_state.iteration_count >= settings.max_feedback_iterations:
         st.warning("⚠️ Maximum iterations reached. Proceeding with current analysis.")
@@ -352,6 +420,137 @@ def handle_feedback_submission(feedback: str) -> None:
         })
 
 
+def handle_solution_feedback_submission(feedback: str) -> None:
+    """
+    Handle Phase 2 solution feedback and re-execute Agent 2.
+
+    Args:
+        feedback: User's feedback on technical solution
+
+    Actions:
+    - Add user message to chat
+    - Add to solution_feedback_history (NOT feedback_history)
+    - Increment iteration count
+    - Re-execute workflow (orchestrator routes to technical_solver)
+    - Process response and update UI
+    """
+    if not feedback or not feedback.strip():
+        st.warning("⚠️ Please provide feedback before submitting.")
+        return
+
+    if st.session_state.current_state is None:
+        st.error("⚠️ No current state. Cannot process feedback.")
+        return
+
+    # MECANISMO DE SEGURIDAD A: Validar límite de iteraciones ANTES de procesar
+    if st.session_state.iteration_count >= settings.max_feedback_iterations:
+        st.warning("⚠️ Maximum iterations reached. Proceeding with current solution.")
+        st.session_state.awaiting_feedback = False
+
+        # Add completion message
+        solution = st.session_state.current_state.get("technical_solution")
+        if solution:
+            completion_message = (
+                f"✅ **Solución Técnica Completada**\n\n"
+                f"📋 **Arquitectura Final:**\n{solution.architecture_summary}\n\n"
+                f"🎯 La solución está lista para la Fase 3 (Formatter)."
+            )
+            st.session_state.messages.append({
+                "role": "agent",
+                "content": completion_message
+            })
+        return
+
+    # Add to solution_feedback_history (NOT feedback_history)
+    feedback_history = st.session_state.current_state.get("solution_feedback_history", [])
+    feedback_history.append(feedback)
+    st.session_state.current_state["solution_feedback_history"] = feedback_history
+
+    # Increment iteration count
+    iteration_count = st.session_state.current_state.get("iteration_count", 0)
+    st.session_state.current_state["iteration_count"] = iteration_count + 1
+
+    # Also update session state counter
+    st.session_state.iteration_count += 1
+
+    # Add user message to chat
+    st.session_state.messages.append({
+        "role": "user",
+        "content": feedback
+    })
+
+    logger.info(f"Starting Phase 2 iteration {st.session_state.iteration_count}/{settings.max_feedback_iterations}")
+
+    # Re-execute workflow (orchestrator routes to technical_solver)
+    with st.spinner("🔄 Agent is incorporating your solution feedback..."):
+        try:
+            for state_update in execute_workflow_stream(st.session_state.current_state):
+                if state_update:
+                    node_name = list(state_update.keys())[0]
+                    new_state = state_update[node_name]
+
+                    if isinstance(new_state, dict):
+                        st.session_state.current_state = new_state
+
+                        st.session_state.agent_thoughts.append(
+                            f"Incorporating solution feedback (iteration {st.session_state.iteration_count})"
+                        )
+
+        except Exception as e:
+            logger.error(f"Error during Phase 2 feedback processing: {e}", exc_info=True)
+            st.error(f"❌ Error: {str(e)}")
+            return
+
+    # Process response
+    solution = st.session_state.current_state.get("technical_solution")
+
+    if solution.solution_questions and not st.session_state.current_state.get("ready_for_next_phase", False):
+        # More questions - continue HITL loop
+        questions_text = render_solution_questions(solution.solution_questions)
+
+        st.session_state.messages.append({
+            "role": "agent",
+            "content": (
+                f"🔄 **Actualizando solución basado en tu feedback...**\n\n"
+                f"📋 **Resumen Actualizado:**\n{solution.architecture_summary}\n\n"
+                f"{questions_text}"
+            )
+        })
+
+        st.session_state.awaiting_feedback = True
+
+        # Log agent thought
+        st.session_state.agent_thoughts.append({
+            "phase": "Phase 2 HITL",
+            "thought": f"Processed solution feedback (iteration {st.session_state.iteration_count}). "
+                       f"Generated {len(solution.solution_questions)} new questions."
+        })
+
+        logger.info(f"Phase 2 continuing: {len(solution.solution_questions)} new questions generated")
+
+    else:
+        # Phase 2 complete - no more questions or at iteration limit
+        st.session_state.awaiting_feedback = False
+
+        st.session_state.messages.append({
+            "role": "agent",
+            "content": (
+                f"✅ **Solución Técnica Completada**\n\n"
+                f"📋 **Arquitectura Final:**\n{solution.architecture_summary}\n\n"
+                f"🎯 La solución está lista para la Fase 3 (Formatter)."
+            )
+        })
+
+        # Log completion
+        st.session_state.agent_thoughts.append({
+            "phase": "Phase 2 Complete",
+            "thought": f"Phase 2 completed after {st.session_state.iteration_count} iterations. "
+                       f"Ready for Formatter (Agent 3)."
+        })
+
+        logger.info(f"Phase 2 completed after {st.session_state.iteration_count} iterations")
+
+
 def handle_reset() -> None:
     """Reset the session state to start over."""
     st.session_state.current_state = None
@@ -396,8 +595,21 @@ def main() -> None:
         st.markdown("### Progress")
         current_state = st.session_state.get("current_state")
         if current_state:
+            # Dynamic phase display from state
+            current_phase = current_state.get("current_phase", "phase_1")
+
+            if current_phase == "phase_1":
+                phase_name = "Problem Definition"
+                phase_icon = "📝"
+            elif current_phase == "phase_2":
+                phase_name = "Technical Solution"
+                phase_icon = "🏗️"
+            else:
+                phase_name = "Formatting"
+                phase_icon = "📄"
+
             ready = current_state.get("ready_for_next_phase", False)
-            render_phase_status("Problem Definition", ready)
+            render_phase_status(f"{phase_icon} {phase_name}", ready)
 
             # Iteration progress
             iteration = current_state.get("iteration_count", 0)
@@ -448,27 +660,60 @@ def main() -> None:
         if st.session_state.awaiting_feedback:
             # Show feedback input
             current_state = st.session_state.current_state
+            current_phase = current_state.get("current_phase", "phase_1") if current_state else "phase_1"
 
-            if current_state and current_state.get("clarification_questions"):
-                render_questions(current_state["clarification_questions"])
+            # Get questions based on phase
+            if current_phase == "phase_2":
+                questions = current_state.get("technical_solution", {}).get("solution_questions", [])
+                handler = handle_solution_feedback_submission
+                placeholder = "Proporciona tu feedback sobre la solución técnica..."
+                submit_label = "Enviar Feedback de Solución"
+            else:
+                questions = current_state.get("clarification_questions", [])
+                handler = handle_feedback_submission
+                placeholder = "Escribe tu feedback aquí..."
+                submit_label = "Enviar Respuestas"
 
-            feedback = render_feedback_input()
+            # Show questions if any
+            if questions:
+                if current_phase == "phase_1":
+                    render_questions(questions)
+                # Phase 2 questions are shown by the handler in chat messages
 
-            col1, col2, col3 = st.columns([1, 2, 1])
-
-            with col2:
-                if st.button("💬 Submit Feedback", type="primary", use_container_width=True):
-                    handle_feedback_submission(feedback)
-                    st.rerun()
+            # Render feedback input with new signature
+            render_feedback_input(questions, handler, placeholder, submit_label)
         else:
             # Show final state summary
             if st.session_state.current_state:
-                st.markdown("---")
-                st.markdown("### 📊 Final Problem Definition")
-                render_state_summary(st.session_state.current_state)
+                current_state = st.session_state.current_state
+                current_phase = current_state.get("current_phase", "phase_1")
 
-                st.success("🎉 Problem definition phase complete! Ready for next phase (coming soon).")
-                # TODO(frontend): Add "Proceed to Phase 2" button when Agent 2 is implemented
+                st.markdown("---")
+
+                # Phase 2 Technical Solution Display
+                if current_phase == "phase_2":
+                    solution = current_state.get("technical_solution")
+
+                    if solution and solution.architecture_summary:
+                        st.markdown("### 🏗️ Solución Técnica")
+
+                        # Show expander with technical details
+                        with st.expander("🔍 Ver Detalles de Solución Técnica", expanded=False):
+                            render_technical_solution_details(solution)
+
+                        # Show completion message if ready
+                        if current_state.get("ready_for_next_phase"):
+                            st.success(
+                                "✅ Solución técnica completada. "
+                                "Listo para Fase 3 (Formatter) cuando esté implementado."
+                            )
+
+                # Phase 1 Problem Definition
+                st.markdown("### 📊 Final Problem Definition")
+                render_state_summary(current_state)
+
+                if current_phase == "phase_1":
+                    st.success("🎉 Problem definition phase complete! Ready for next phase (coming soon).")
 
     # Footer
     st.markdown("---")
