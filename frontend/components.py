@@ -16,7 +16,7 @@ import streamlit as st
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
-from backend.state import Actor, ProposalGenerationState, TechnicalSolution
+from backend.state import Actor, FinalProposal, ProposalGenerationState, TechnicalSolution
 
 # ==============================================================================
 # WELCOME COMPONENTS
@@ -627,3 +627,65 @@ def render_feedback_input(
         else:
             handler(st.session_state.feedback_input)
             st.rerun()
+
+
+# ==============================================================================
+# PHASE 3: FINAL PROPOSAL COMPONENTS
+# ==============================================================================
+
+
+def render_final_proposal(proposal: FinalProposal) -> None:
+    """
+    Render the final Markdown proposal document.
+
+    Args:
+        proposal: FinalProposal object with markdown_content
+
+    Display:
+    - Success message indicating completion
+    - Markdown content rendered with st.markdown()
+    - Download button for copying/exporting
+    """
+    if not proposal or not proposal.markdown_content:
+        st.warning("⚠️ No final proposal available yet.")
+        return
+
+    # Success message
+    st.success("✅ **Propuesta Técnica Generada Exitosamente!**")
+    st.markdown("---")
+
+    # Render the Markdown document
+    st.markdown(proposal.markdown_content)
+
+    # Add export options
+    st.markdown("---")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        # Copy to clipboard button
+        if st.button("📋 Copiar al Portapapeles", key="copy_proposal", use_container_width=True):
+            st.code(proposal.markdown_content, language="markdown")
+            st.info("💡 Selecciona el código arriba y usa Ctrl+C para copiar")
+
+    with col2:
+        # Download button
+        st.download_button(
+            label="💾 Descargar como Archivo Markdown",
+            data=proposal.markdown_content,
+            file_name="propuesta_tecnica.md",
+            mime="text/markdown",
+            use_container_width=True
+        )
+
+    # Completion message
+    st.info("""
+    🎉 **Proceso Completado**
+
+    Has completado las 3 fases del generador de propuestas técnicas:
+    1. ✅ Definición del Problema (Agente 1)
+    2. ✅ Solución Técnica (Agente 2)
+    3. ✅ Formateo Final (Agente 3)
+
+    Puedes copiar o descargar la propuesta anteriormente.
+    """)

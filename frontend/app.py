@@ -30,16 +30,17 @@ load_dotenv()
 
 from components import (render_actors, render_agent_thinking,
                         render_assumptions, render_feedback_input,
-                        render_initial_input, render_iteration_progress,
-                        render_message_history, render_phase_status,
-                        render_questions, render_solution_questions,
-                        render_state_summary, render_technical_solution_details,
+                        render_final_proposal, render_initial_input,
+                        render_iteration_progress, render_message_history,
+                        render_phase_status, render_questions,
+                        render_solution_questions, render_state_summary,
+                        render_technical_solution_details,
                         render_welcome_message)
 
 from backend.config import settings
 from backend.orchestrator import (add_user_feedback, create_initial_state,
-                                   create_proposal_workflow,
-                                   should_request_feedback)
+                                  create_proposal_workflow,
+                                  should_request_feedback)
 from backend.state import ProposalGenerationState
 
 # Configure logging
@@ -93,13 +94,14 @@ def init_session_state() -> None:
             st.session_state.workflow = None
             return
 
-        model = os.getenv("LLM_MODEL", "gpt-4")
+        model = os.getenv("LLM_MODEL", "gpt-5-nano")
         temperature = float(os.getenv("LLM_TEMPERATURE", "0.7"))
 
         llm = ChatOpenAI(
             model=model,
             temperature=temperature,
             api_key=api_key,
+            max_tokens=4000,
         )
 
         st.session_state.workflow = create_proposal_workflow(llm)
@@ -706,8 +708,16 @@ def main() -> None:
                         if current_state.get("ready_for_next_phase"):
                             st.success(
                                 "✅ Solución técnica completada. "
-                                "Listo para Fase 3 (Formatter) cuando esté implementado."
+                                "Avanzando automáticamente a Fase 3 (Formatter)..."
                             )
+
+                # Phase 3 Final Proposal Display
+                if current_phase == "phase_3":
+                    final_proposal = current_state.get("final_proposal")
+
+                    if final_proposal and final_proposal.markdown_content:
+                        st.markdown("### 📄 Propuesta Final")
+                        render_final_proposal(final_proposal)
 
                 # Phase 1 Problem Definition
                 st.markdown("### 📊 Final Problem Definition")
