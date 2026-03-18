@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     # Agent Interaction Configuration
     max_feedback_iterations: int = Field(
-        default=3,
+        default=1,
         ge=1,
         le=10,
         description="Maximum number of feedback iterations for agents",
