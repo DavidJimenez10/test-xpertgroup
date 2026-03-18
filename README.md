@@ -28,6 +28,8 @@ The system uses three specialized agents that collaborate through a shared LangG
 - Identifies risks and mitigation strategies
 - Generates Mermaid architecture diagrams
 - Recommends technology stack and approaches
+- Generates 3-5 clarification questions on architectural decisions (HITL)
+- Iterates with user feedback to refine solution until approved
 
 **Formatter (Agent 3)**
 - Assembles final Markdown proposal from all prior inputs
@@ -62,8 +64,17 @@ The system uses three specialized agents that collaborate through a shared LangG
 │  • Design architecture and solution approach                    │
 │  • Identify risks and mitigation strategies                     │
 │  • Generate Mermaid diagrams                                    │
+│  • Generate technical questions (HITL)                          │
 └────────────────────────────┬────────────────────────────────────┘
                              ↓
+                    ┌────────────────┐
+                    │ Sufficient     │───NO──→ Frontend requests feedback
+                    │ Solution?      │                   ↓
+                    └────────────────┘          User provides technical feedback
+                             ↓                           ↓
+                           YES                          │
+                             ↓              Frontend triggers next iteration
+                             ↓                           ↓
 ┌─────────────────────────────────────────────────────────────────┐
 │                      AGENT 3: FORMATTER                         │
 │  • Assemble Markdown proposal                                   │
@@ -79,7 +90,7 @@ The system uses three specialized agents that collaborate through a shared LangG
                     └────────────────┘
 ```
 
-**Important**: Iterations are managed explicitly by the frontend, not by backend self-loops. Each agent executes once per invocation, giving the frontend full control over when to continue or proceed.
+**Important**: Iterations are managed explicitly by the frontend, not by backend self-loops. Each agent executes once per invocation, giving the frontend full control over when to continue or proceed. Both Agent 1 (Problem Definer) and Agent 2 (Technical Solver) support HITL feedback loops.
 
 ### State-Based Architecture
 
@@ -102,6 +113,8 @@ class ProposalGenerationState(TypedDict):
     feedback_history: list[str]
     iteration_count: int
     ready_for_next_phase: bool
+    current_phase: Literal["phase_1", "phase_2", "phase_3"]
+    solution_feedback_history: list[str]
 
     # Agent 2 outputs
     technical_solution: TechnicalSolution
@@ -124,7 +137,8 @@ All agent communication happens through state mutations. The UI is passive and o
 xpertgroup_ai_test/
 ├── backend/
 │   ├── agents/
-│   │   └── problem_definer.py    # Problem Definer agent implementation
+│   │   ├── problem_definer.py     # Problem Definer agent implementation
+│   │   └── technical_solver.py    # Technical Solver agent implementation
 │   ├── config.py                  # Pydantic Settings configuration
 │   ├── logs_config.py             # Logging setup (flat-file)
 │   ├── orchestrator.py            # LangGraph workflow orchestration
@@ -136,7 +150,9 @@ xpertgroup_ai_test/
 │   └── README.md                  # Frontend-specific documentation
 ├── prompts/
 │   ├── v1/
-│   │   └── problem_definer_prompt.txt  # Problem Definer prompt template
+│   │   ├── problem_definer_prompt.txt  # Problem Definer prompt template
+│   │   ├── technical_solver_prompt.txt # Technical Solver prompt template
+│   │   └── formatter_prompt.txt        # Formatter prompt template
 │   └── CHANGELOG.md               # Prompt version history
 ├── tests/                         # Contract-based unit tests
 ├── logs/                          # Agent thought logs (gitignored)
@@ -260,17 +276,20 @@ xpertgroup_ai_test/
 The Streamlit UI provides a chat-based interface for interacting with the system:
 
 1. **Welcome Screen**: Enter your business problem description
-2. **Clarification Cycle**: The agent asks 3-5 questions to understand your needs
-3. **Iteration**: Provide feedback and answers to refine understanding
-4. **Results**: View structured problem definition with actors, inputs, outputs, and assumptions
+2. **Phase 1 - Clarification**: Agent 1 asks 3-5 questions to understand your needs
+3. **Phase 2 - Solution Design**: Agent 2 proposes technical architecture and asks for feedback
+4. **Results**: View complete proposal with actors, solution, risks, and diagrams
 
 The interface displays:
 - 💬 Conversation history with agent messages
 - 🧠 Agent thinking process (in sidebar)
-- 📊 Progress indicators (iteration count)
+- 📊 Progress indicators (current phase, iteration count)
 - 👥 Identified stakeholders and their interests
 - ❓ Clarification questions with feedback input
 - 📋 Complete problem context and assumptions
+- 🏗️ Technical solution with architecture description
+- ⚠️ Risk analysis with mitigation strategies
+- 📊 Mermaid architecture diagrams
 
 ### Starting the Application
 
@@ -376,6 +395,7 @@ When updating prompts:
    - Agents are isolated (no direct communication, execute once per invocation)
    - LangGraph orchestrates everything through state mutations
    - Frontend explicitly controls when to continue iterations vs. proceed to next phase
+   - Both Agent 1 (Problem Definer) and Agent 2 (Technical Solver) support HITL feedback loops
 
 2. **State-Based Architecture**
    - LangGraph State is the single source of truth
