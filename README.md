@@ -172,6 +172,7 @@ xpertgroup_ai_test/
 - Components for rendering actors, questions, assumptions, and progress
 - Session state management for workflow persistence
 - NO business logic - only displays state and captures user input
+- **Important**: Automatically configures Python path to resolve imports from `backend/` modules
 
 ## Setup Instructions
 
@@ -193,6 +194,12 @@ xpertgroup_ai_test/
    uv sync
    ```
 
+   This will install all required packages including:
+   - `langchain-openai` - LLM integration
+   - `langgraph` - Workflow orchestration
+   - `pydantic-settings` - Configuration management
+   - `streamlit` - UI framework
+
 3. **Configure environment variables**
 
    Create `.env` file in project root:
@@ -213,10 +220,13 @@ xpertgroup_ai_test/
 
 4. **Start the application**
    ```bash
+   # From the project root directory
    uv run streamlit run frontend/app.py
    ```
 
    The UI will open automatically at `http://localhost:8501`
+
+   **Note:** The application handles Python path resolution internally. If you encounter import errors, ensure you're running from the project root directory (`xpertgroup_ai_test/`).
 
 5. **Verify installation**
 
@@ -259,11 +269,15 @@ The interface displays:
 
 ### Starting the Application
 
+From the project root directory (`xpertgroup_ai_test/`), run:
+
 ```bash
 uv run streamlit run frontend/app.py
 ```
 
 The UI will open at `http://localhost:8501`
+
+**Important:** Always run this command from the project root directory. The frontend automatically configures Python's path to resolve imports from `backend/` and `frontend/` modules.
 
 ### Programmatic Usage
 
@@ -473,6 +487,21 @@ uv run pytest --cov=backend --cov=frontend --cov-report=html
 ## Troubleshooting
 
 ### Common Issues
+
+**Issue**: ImportError: attempted relative import with no known parent package
+- **Cause**: Running Streamlit from a different directory or import path misconfiguration
+- **Solution**:
+  1. Ensure you're running the command from the project root directory (`xpertgroup_ai_test/`)
+  2. Use the exact command: `uv run streamlit run frontend/app.py`
+  3. The frontend automatically handles Python path configuration internally
+  4. If the issue persists, verify that `frontend/app.py` and `frontend/components.py` contain the path setup code
+
+**Issue**: ModuleNotFoundError: No module named 'pydantic_settings' (or other dependencies)
+- **Cause**: Dependencies not installed after cloning the repository
+- **Solution**:
+  1. Run `uv sync` from the project root directory
+  2. Verify that the virtual environment is activated (uv handles this automatically)
+  3. Check that `pyproject.toml` contains all required dependencies
 
 **Issue**: Agents not responding
 - Check API keys in `.env`
