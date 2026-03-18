@@ -18,6 +18,7 @@ from langgraph.graph import END, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from backend.agents.problem_definer import ProblemDefinerAgent
+from backend.agents.technical_solver import create_technical_solver_node
 from backend.config import settings
 from backend.logs_config import (
     get_agent_logger,
@@ -90,7 +91,11 @@ class ProposalOrchestrator:
 
         self.logger.info("Added node: problem_definer")
 
-        # TODO: Add Agent 2 (Technical Solver) in future implementation
+        # Agent 2: Technical Solver
+        workflow.add_node("technical_solver", create_technical_solver_node(self.llm))
+
+        self.logger.info("Added node: technical_solver")
+
         # TODO: Add Agent 3 (Formatter) in future implementation
 
         # =========================================================================
@@ -103,10 +108,37 @@ class ProposalOrchestrator:
         # ADD EDGES
         # =========================================================================
 
-        # Agent 1 -> End after one analysis (frontend handles iterations)
-        workflow.add_edge("problem_definer", END)
+        # Agent 1 -> Conditional routing (based on ready_for_next_phase)
+        def route_after_phase1(state: ProposalGenerationState) -> Literal["technical_solver", "__end__"]:
+            """
+            Route after Problem Definer based on readiness for next phase.
 
-        self.logger.info("Added edge: problem_definer -> END")
+            If ready_for_next_phase is True, automatically advance to Phase 2 (Technical Solver).
+            Otherwise, end the workflow and let the frontend handle HITL feedback.
+
+            Args:
+                state: Current workflow state
+
+            Returns:
+                "technical_solver" to advance to Phase 2, "__end__" to wait for user feedback
+            """
+            if state.get("ready_for_next_phase", False):
+                state["current_phase"] = "phase_2"  # Advance to Phase 2
+                return "technical_solver"
+            return "__end__"  # Frontend handles HITL
+
+        workflow.add_conditional_edge(
+            "problem_definer",
+            route_after_phase1,
+            {"technical_solver": "technical_solver", "__end__": END}
+        )
+
+        self.logger.info("Added conditional edge: problem_definer -> technical_solver | END")
+
+        # Agent 2 -> End (frontend handles Phase 2 HITL)
+        workflow.add_edge("technical_solver", END)
+
+        self.logger.info("Added edge: technical_solver -> END")
 
         # =========================================================================
         # COMPILE GRAPH
@@ -196,6 +228,8 @@ def create_initial_state(user_input: str) -> ProposalGenerationState:
         >>> orchestrator = ProposalOrchestrator(llm)
         >>> result = orchestrator.invoke(state)
     """
+    from backend.state import TechnicalSolution, FinalProposal
+
     return {
         # Input fields
         "user_input": user_input,
@@ -210,15 +244,12 @@ def create_initial_state(user_input: str) -> ProposalGenerationState:
         "feedback_history": [],
         "iteration_count": 0,
         "ready_for_next_phase": False,
-        # Phase 2 fields (Agent 2) - empty for now
-        "technical_solution": {
-            "architecture_description": "",
-            "risks": [],
-            "mitigation_strategies": [],
-            "mermaid_diagram": "",
-        },
-        # Phase 3 fields (Agent 3) - empty for now
-        "final_proposal": {"markdown_content": ""},
+        "current_phase": "phase_1",
+        "solution_feedback_history": [],
+        # Phase 2 fields (Agent 2) - empty TechnicalSolution object
+        "technical_solution": TechnicalSolution(),
+        # Phase 3 fields (Agent 3) - empty FinalProposal object
+        "final_proposal": FinalProposal(),
         # LangGraph messaging
         "messages": [],
     }

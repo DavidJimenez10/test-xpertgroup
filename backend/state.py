@@ -5,7 +5,7 @@ This module defines the typed state that flows through the multi-agent workflow.
 All agents communicate through state mutations - this is the single source of truth.
 """
 
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.graph import add_messages
 from pydantic import BaseModel, Field
@@ -42,14 +42,27 @@ class TechnicalSolution(BaseModel):
     Will be populated in Phase 2.
     """
 
+    architecture_summary: str = Field(
+        default="",
+        description="Brief 2-3 line summary of the proposed solution for chat display"
+    )
     architecture_description: str = Field(
-        default="", description="High-level architecture description"
+        default="", description="Detailed technical architecture description"
     )
-    risks: list[str] = Field(default_factory=list, description="Identified risks")
-    mitigation_strategies: list[str] = Field(
-        default_factory=list, description="Risk mitigation approaches"
+    technical_risks: list[dict] = Field(
+        default_factory=list,
+        description="Identified technical and business risks with severity levels"
     )
-    mermaid_diagram: str = Field(default="", description="Mermaid architecture diagram")
+    risk_mitigations: list[dict] = Field(
+        default_factory=list, description="Concrete risk mitigation strategies"
+    )
+    mermaid_diagram: str = Field(default="", description="Mermaid architecture diagram code")
+    solution_questions: list[str] = Field(
+        default_factory=list, description="Technical clarification questions for HITL"
+    )
+    solution_assumptions: list[str] = Field(
+        default_factory=list, description="Explicit technical assumptions made"
+    )
 
 
 class FinalProposal(BaseModel):
@@ -123,6 +136,12 @@ class ProposalGenerationState(TypedDict):
 
     # Flag indicating if current phase is ready to proceed
     ready_for_next_phase: bool
+
+    # Current phase of the workflow (for routing and UI display)
+    current_phase: Literal["phase_1", "phase_2", "phase_3"]
+
+    # History of user feedback for Phase 2 (solution refinement)
+    solution_feedback_history: list[str]
 
     # =========================================================================
     # PHASE 2: TECHNICAL SOLUTION (Agent 2 - Technical Solver)
