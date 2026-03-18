@@ -6,11 +6,17 @@ Technical Proposal Generator interface. All components follow
 the passive interface pattern - they only display data, no business logic.
 """
 
-import streamlit as st
+import sys
+from pathlib import Path
 from typing import Any
 
-from backend.state import Actor, ProposalGenerationState
+import streamlit as st
 
+# Add project root to Python path for absolute imports
+project_root = Path(__file__).parent.parent
+sys.path.insert(0, str(project_root))
+
+from backend.state import Actor, ProposalGenerationState
 
 # ==============================================================================
 # WELCOME COMPONENTS

@@ -11,34 +11,31 @@ It follows the PASSIVE INTERFACE pattern:
 Current Implementation: Phase 1 (Problem Definer agent) only.
 """
 
-import os
 import logging
+import os
+import sys
+from pathlib import Path
 from typing import Generator
 
 import streamlit as st
 from langchain_openai import ChatOpenAI
 
+# Add project root to Python path for absolute imports
+project_root = Path(__file__).parent.parent
+sys.path.insert(0, str(project_root))
+
+from components import (render_actors, render_agent_thinking,
+                        render_assumptions, render_feedback_input,
+                        render_initial_input, render_iteration_progress,
+                        render_message_history, render_phase_status,
+                        render_questions, render_state_summary,
+                        render_welcome_message)
+
 from backend.config import settings
-from backend.orchestrator import (
-    add_user_feedback,
-    create_initial_state,
-    create_proposal_workflow,
-    should_request_feedback,
-)
+from backend.orchestrator import (add_user_feedback, create_initial_state,
+                                   create_proposal_workflow,
+                                   should_request_feedback)
 from backend.state import ProposalGenerationState
-from frontend.components import (
-    render_agent_thinking,
-    render_assumptions,
-    render_actors,
-    render_feedback_input,
-    render_initial_input,
-    render_iteration_progress,
-    render_message_history,
-    render_phase_status,
-    render_questions,
-    render_state_summary,
-    render_welcome_message,
-)
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
