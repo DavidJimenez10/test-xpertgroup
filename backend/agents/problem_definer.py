@@ -154,6 +154,21 @@ class ProblemDefinerAgent:
                 response_text = response_message.content
                 response = self._parse_llm_response(response_text)
 
+            # MECANISMO DE SEGURIDAD D: Validar que la respuesta tenga la estructura correcta
+            if not isinstance(response, dict):
+                self.logger.error(f"LLM response is not a dictionary: {type(response)}")
+                raise ValueError(f"LLM response must be a dictionary, got {type(response)}")
+
+            # Validar campos obligatorios sean listas
+            required_list_fields = ["actors", "clarification_questions", "assumptions", "system_inputs", "system_outputs"]
+            for field in required_list_fields:
+                if field not in response:
+                    self.logger.error(f"Missing required field: {field}")
+                    raise ValueError(f"LLM response missing required field: {field}")
+                if not isinstance(response[field], list):
+                    self.logger.error(f"Field '{field}' is not a list: {type(response[field])}")
+                    raise ValueError(f"Field '{field}' must be a list, got {type(response[field])}")
+
             log_agent_thought(
                 self.logger,
                 "problem_definer",

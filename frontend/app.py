@@ -154,7 +154,7 @@ def handle_initial_submission(user_input: str) -> None:
     Actions:
     - Create initial state
     - Add user message to chat history
-    - Execute workflow
+    - Execute workflow ONCE
     - Update session state
     """
     if not user_input or not user_input.strip():
@@ -171,8 +171,10 @@ def handle_initial_submission(user_input: str) -> None:
         "content": user_input
     })
 
-    # Create initial state and execute workflow
+    # Create initial state and execute workflow ONCE
     initial_state = create_initial_state(user_input)
+
+    logger.info(f"Starting iteration {st.session_state.iteration_count}/{settings.max_feedback_iterations}")
 
     # Execute workflow and collect updates
     with st.spinner("🔄 Agent is analyzing your input..."):
@@ -203,10 +205,18 @@ def handle_initial_submission(user_input: str) -> None:
     # Check if feedback is needed
     current_state = st.session_state.current_state
     if current_state and should_request_feedback(current_state):
+        # MECANISMO DE SEGURIDAD D: Validar que clarification_questions sea una lista
+        questions = current_state.get("clarification_questions", [])
+        if not isinstance(questions, list):
+            logger.error(f"Invalid questions format: {type(questions)}")
+            st.error("❌ Invalid agent response. Please try again.")
+            return
+
+        logger.info(f"Generated {len(questions)} clarification questions")
+
         st.session_state.awaiting_feedback = True
 
         # Add agent message with questions
-        questions = current_state.get("clarification_questions", [])
         if questions:
             question_text = "\n".join([f"{i+1}. {q}" for i, q in enumerate(questions)])
             agent_message = f"Thank you for your input! To better understand your needs, I have a few questions:\n\n{question_text}"
@@ -217,6 +227,7 @@ def handle_initial_submission(user_input: str) -> None:
     else:
         # Analysis complete without feedback needed
         st.session_state.awaiting_feedback = False
+        logger.info(f"Analysis complete after {st.session_state.iteration_count} iterations")
         st.success("✅ Analysis complete!")
 
 
@@ -230,7 +241,8 @@ def handle_feedback_submission(feedback: str) -> None:
     Actions:
     - Add user message to chat history
     - Update state with feedback
-    - Re-execute workflow
+    - Increment iteration count
+    - Re-execute workflow ONCE
     - Update session state
     """
     if not feedback or not feedback.strip():
@@ -239,6 +251,27 @@ def handle_feedback_submission(feedback: str) -> None:
 
     if st.session_state.current_state is None:
         st.error("⚠️ No current state. Cannot process feedback.")
+        return
+
+    # MECANISMO DE SEGURIDAD A: Validar límite de iteraciones ANTES de procesar
+    if st.session_state.iteration_count >= settings.max_feedback_iterations:
+        st.warning("⚠️ Maximum iterations reached. Proceeding with current analysis.")
+        st.session_state.awaiting_feedback = False
+
+        # Add completion message
+        current_state = st.session_state.current_state
+        actors_count = len(current_state.get("actors", []))
+        assumptions_count = len(current_state.get("assumptions", []))
+
+        completion_message = (
+            f"✅ Analysis complete! I've identified {actors_count} actors "
+            f"and made {assumptions_count} assumptions. "
+            f"Please review the summary below."
+        )
+        st.session_state.messages.append({
+            "role": "agent",
+            "content": completion_message
+        })
         return
 
     # Add user message to chat
@@ -251,7 +284,12 @@ def handle_feedback_submission(feedback: str) -> None:
     current_state = st.session_state.current_state
     updated_state = add_user_feedback(current_state, feedback)
 
-    # Execute workflow with updated state
+    # Increment iteration counter in session state
+    st.session_state.iteration_count += 1
+
+    logger.info(f"Starting iteration {st.session_state.iteration_count}/{settings.max_feedback_iterations}")
+
+    # Execute workflow ONCE with updated state
     with st.spinner("🔄 Agent is incorporating your feedback..."):
         try:
             for state_update in execute_workflow_stream(updated_state):
@@ -261,7 +299,6 @@ def handle_feedback_submission(feedback: str) -> None:
 
                     if isinstance(new_state, dict):
                         st.session_state.current_state = new_state
-                        st.session_state.iteration_count += 1
 
                         st.session_state.agent_thoughts.append(
                             f"Incorporating feedback (iteration {st.session_state.iteration_count})"
@@ -275,10 +312,18 @@ def handle_feedback_submission(feedback: str) -> None:
     # Check if still needs feedback
     current_state = st.session_state.current_state
     if current_state and should_request_feedback(current_state):
+        # MECANISMO DE SEGURIDAD D: Validar que clarification_questions sea una lista
+        questions = current_state.get("clarification_questions", [])
+        if not isinstance(questions, list):
+            logger.error(f"Invalid questions format: {type(questions)}")
+            st.error("❌ Invalid agent response. Please try again.")
+            return
+
+        logger.info(f"Generated {len(questions)} clarification questions")
+
         st.session_state.awaiting_feedback = True
 
         # Add agent message with new questions
-        questions = current_state.get("clarification_questions", [])
         if questions:
             question_text = "\n".join([f"{i+1}. {q}" for i, q in enumerate(questions)])
             agent_message = f"Thank you for the clarification! I have a few more questions:\n\n{question_text}"
@@ -289,6 +334,8 @@ def handle_feedback_submission(feedback: str) -> None:
     else:
         # Analysis complete
         st.session_state.awaiting_feedback = False
+
+        logger.info(f"Analysis complete after {st.session_state.iteration_count} iterations")
 
         # Add completion message
         actors_count = len(current_state.get("actors", []))

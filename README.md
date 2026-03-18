@@ -50,11 +50,12 @@ The system uses three specialized agents that collaborate through a shared LangG
 └────────────────────────────┬────────────────────────────────────┘
                              ↓
                     ┌────────────────┐
-                    │ Sufficient     │───NO──→ Request User Feedback
+                    │ Sufficient     │───NO──→ Frontend requests feedback
                     │ Information?   │                   ↓
                     └────────────────┘          User provides answers
                              ↓                           ↓
                            YES                          │
+                             ↓              Frontend triggers next iteration
                              ↓                           ↓
 ┌─────────────────────────────────────────────────────────────────┐
 │                  AGENT 2: TECHNICAL SOLVER                      │
@@ -77,6 +78,8 @@ The system uses three specialized agents that collaborate through a shared LangG
                     │  Proposal      │
                     └────────────────┘
 ```
+
+**Important**: Iterations are managed explicitly by the frontend, not by backend self-loops. Each agent executes once per invocation, giving the frontend full control over when to continue or proceed.
 
 ### State-Based Architecture
 
@@ -155,9 +158,11 @@ xpertgroup_ai_test/
 
 **Orchestrator** (`backend/orchestrator.py`)
 - LangGraph StateGraph definition with all agents
-- Conditional edges for HITL flow (continue iteration vs. proceed to next phase)
+- Simple edge-based flow (no conditional loops - frontend manages iterations)
+- Each agent executes once per invocation, then terminates
 - Workflow execution via `invoke()` (blocking) or `stream()` (real-time updates)
 - Factory function `create_proposal_workflow()` for easy instantiation
+- Frontend handles iteration logic and feedback collection
 
 **Prompt Templates** (`prompts/v1/`)
 - Externalized from code for version control
@@ -367,9 +372,10 @@ When updating prompts:
 ## Key Principles
 
 1. **Strict Separation of Concerns**
-   - UI is passive (reads state, captures input only)
-   - Agents are isolated (no direct communication)
+   - UI is passive (reads state, captures input, manages iteration flow)
+   - Agents are isolated (no direct communication, execute once per invocation)
    - LangGraph orchestrates everything through state mutations
+   - Frontend explicitly controls when to continue iterations vs. proceed to next phase
 
 2. **State-Based Architecture**
    - LangGraph State is the single source of truth
@@ -528,8 +534,15 @@ uv run pytest --cov=backend --cov=frontend --cov-report=html
 
 **Issue**: Too many iterations in HITL loop
 - Check `MAX_FEEDBACK_ITERATIONS` in `.env` (default: 3)
+- Frontend enforces this limit before each feedback submission
 - Review prompt to ensure it's being specific enough
-- Verify `ready_for_next_phase` logic in orchestrator
+- Verify `should_request_feedback()` logic in orchestrator
+
+**Issue**: Workflow not stopping for feedback
+- Verify that backend orchestrator has simple edges (no self-loops)
+- Check that frontend is managing iteration count correctly
+- Review `handle_feedback_submission()` in `frontend/app.py`
+- Ensure `iteration_count` increments after each feedback round
 
 **Issue**: Frontend won't start
 - Verify `uv sync` has been run to install dependencies

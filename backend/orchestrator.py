@@ -100,20 +100,13 @@ class ProposalOrchestrator:
         workflow.set_entry_point("problem_definer")
 
         # =========================================================================
-        # ADD CONDITIONAL EDGES
+        # ADD EDGES
         # =========================================================================
 
-        # Agent 1 -> Check if ready for next phase or need more feedback
-        workflow.add_conditional_edges(
-            "problem_definer",
-            self._should_continue_problem_definition,
-            {
-                "continue": "problem_definer",  # Loop back for more feedback
-                "complete": END,  # End workflow (future: go to agent 2)
-            },
-        )
+        # Agent 1 -> End after one analysis (frontend handles iterations)
+        workflow.add_edge("problem_definer", END)
 
-        self.logger.info("Added conditional edges: problem_definer -> (continue/complete)")
+        self.logger.info("Added edge: problem_definer -> END")
 
         # =========================================================================
         # COMPILE GRAPH
@@ -123,62 +116,6 @@ class ProposalOrchestrator:
 
         self.logger.info("LangGraph workflow compiled successfully")
         return compiled_graph
-
-    def _should_continue_problem_definition(
-        self, state: ProposalGenerationState
-    ) -> Literal["continue", "complete"]:
-        """
-        Determine if problem definition should continue or is complete.
-
-        This is a conditional edge function that checks:
-        1. Has the iteration limit been reached?
-        2. Are there still clarification questions?
-        3. Has the user indicated readiness to proceed?
-
-        Args:
-            state: Current workflow state
-
-        Returns:
-            "continue" if more feedback is needed, "complete" if ready to proceed
-        """
-        iteration_count = state.get("iteration_count", 0)
-        max_iterations = self.config.max_feedback_iterations
-        is_ready = state.get("ready_for_next_phase", False)
-        has_questions = len(state.get("clarification_questions", [])) > 0
-
-        # Log the decision
-        log_state_transition(
-            self.logger,
-            from_state="problem_definer",
-            to_state="decision",
-            context={
-                "iteration": iteration_count,
-                "max_iterations": max_iterations,
-                "has_questions": has_questions,
-                "ready": is_ready,
-            },
-        )
-
-        # Decision logic
-        if is_ready:
-            self.logger.info("Problem definition complete, proceeding to next phase")
-            return "complete"
-
-        if iteration_count >= max_iterations:
-            self.logger.warning(
-                f"Reached iteration limit ({max_iterations}), proceeding despite questions"
-            )
-            return "complete"
-
-        if has_questions:
-            self.logger.info(
-                f"Waiting for user feedback (iteration {iteration_count + 1}/{max_iterations})"
-            )
-            return "continue"
-
-        # No questions and not explicitly ready - should not happen, but default to complete
-        self.logger.info("No questions remaining, marking as complete")
-        return "complete"
 
     def invoke(self, initial_state: ProposalGenerationState) -> ProposalGenerationState:
         """
