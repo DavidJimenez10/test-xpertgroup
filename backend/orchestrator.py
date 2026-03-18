@@ -127,7 +127,7 @@ class ProposalOrchestrator:
                 return "technical_solver"
             return "__end__"  # Frontend handles HITL
 
-        workflow.add_conditional_edge(
+        workflow.add_conditional_edges(
             "problem_definer",
             route_after_phase1,
             {"technical_solver": "technical_solver", "__end__": END}

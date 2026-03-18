@@ -625,5 +625,5 @@ def render_feedback_input(
         if not st.session_state.feedback_input:
             st.warning("⚠️ Por favor proporciona tu feedback antes de enviar.")
         else:
-            handler()
+            handler(st.session_state.feedback_input)
             st.rerun()

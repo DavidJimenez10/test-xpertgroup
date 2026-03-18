@@ -664,7 +664,8 @@ def main() -> None:
 
             # Get questions based on phase
             if current_phase == "phase_2":
-                questions = current_state.get("technical_solution", {}).get("solution_questions", [])
+                solution = current_state.get("technical_solution")
+                questions = solution.solution_questions if solution else []
                 handler = handle_solution_feedback_submission
                 placeholder = "Proporciona tu feedback sobre la solución técnica..."
                 submit_label = "Enviar Feedback de Solución"
