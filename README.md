@@ -687,6 +687,36 @@ uv run pytest --cov=backend --cov=frontend --cov-report=html
   3. Ensure all 7 fields present: architecture_summary, architecture_description, technical_risks, risk_mitigations, mermaid_diagram, solution_questions, solution_assumptions
   4. Check `render_technical_solution_details()` is being called
 
+### Development and Implementation Issues
+
+**Issue**: AttributeError: 'TechnicalSolution' object has no attribute 'get'
+- **Cause**: Attempting to access Pydantic object as dictionary with `.get()` method
+- **Solution**:
+  1. Change from: `current_state.get("technical_solution", {}).get("solution_questions", [])`
+  2. Change to: Access object attributes directly
+     ```python
+     solution = current_state.get("technical_solution")
+     questions = solution.solution_questions if solution else []
+     ```
+  3. Location: `frontend/app.py` line 667
+  4. This happens when treating Pydantic BaseModel objects as dictionaries
+
+**Issue**: AttributeError: 'StateGraph' object has no attribute 'add_conditional_edge'
+- **Cause**: Using incorrect LangGraph API method name (singular instead of plural)
+- **Solution**:
+  1. Change from: `workflow.add_conditional_edge(...)`
+  2. Change to: `workflow.add_conditional_edges(...)`
+  3. Location: `backend/orchestrator.py` line 130
+  4. LangGraph uses plural form for conditional edges with multiple destinations
+
+**Issue**: TypeError: handler() missing 1 required positional argument: 'feedback'
+- **Cause**: Handler function called without passing the feedback argument from session state
+- **Solution**:
+  1. Change from: `handler()`
+  2. Change to: `handler(st.session_state.feedback_input)`
+  3. Location: `frontend/components.py` line 628
+  4. Ensure feedback text is passed to handler functions that require it
+
 ## Contributing
 
 1. Follow strict typing conventions (Pydantic or `typing` module)
