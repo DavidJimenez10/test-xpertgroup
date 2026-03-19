@@ -2,134 +2,662 @@
 
 A multi-agent system powered by LangGraph and Streamlit that transforms ambiguous business needs into structured technical proposals using a Human-in-the-Loop (HITL) approach.
 
-## Overview
+## 1. EXECUTIVE SUMMARY
 
-The system acts as a senior consultant that translates business requirements into professional technical proposals including:
+**What Problem Does It Solve?**
+
+This system acts as a senior consultant that translates ambiguous business requirements into structured technical proposals. It eliminates uncertainty in early project stages through intelligent iterations with the user, generating professional documents that include:
+
 - Structured Markdown documents
-- Mermaid architecture diagrams
-- Risk analysis (pre-mortem)
-- Multi-stakeholder actor analysis
+- Architecture diagrams in Mermaid format
+- Risk analysis (pre-mortem) with mitigation strategies
+- Multi-stakeholder analysis of system actors
 
-## Architecture
+**How Does the AI Work?**
 
-### Multi-Agent Workflow
+The system uses a multi-agent approach with LangGraph where three specialized agents collaborate:
 
-The system uses three specialized agents that collaborate through a shared LangGraph State:
+1. **Problem Definer Agent**: Analyzes requirements, identifies stakeholders, and generates clarification questions (HITL)
+2. **Technical Solver Agent**: Designs architecture, identifies risks, and generates Mermaid diagrams (HITL)
+3. **Formatter Agent**: Assembles the final proposal in professional Markdown format
 
-**Problem Definer (Agent 1)**
-- Analyzes ambiguous business requirements
-- Identifies stakeholders, system inputs/outputs, and scope boundaries
-- Generates 3-5 clarification questions when information is missing
-- Makes explicit assumptions and validates them with users
-- Continues iterating until sufficient information is gathered
+**Key Benefits:**
 
-**Technical Solver (Agent 2)**
-- Designs technical solutions based on structured problem definition
-- Identifies risks and mitigation strategies
-- Generates Mermaid architecture diagrams
-- Recommends technology stack and approaches
-- Generates 3-5 clarification questions on architectural decisions (HITL)
-- Iterates with user feedback to refine solution until approved
+- ✅ **Controlled Iterations**: Maximum 3 feedback rounds per phase (configurable)
+- ✅ **Continuous Validation**: Explicit assumptions validated with the user
+- ✅ **Visual Architecture**: Automatically generated Mermaid diagrams
+- ✅ **Risk Analysis**: Proactive identification with severity levels (high/medium/low)
+- ✅ **Professional Output**: Ready-to-share Markdown documents
 
-**Formatter (Agent 3)**
-- Assembles final Markdown proposal from all prior inputs
-- Structures document with executive summary, technical details, and recommendations
-- Ensures consistent formatting and professional presentation
+**Target Audience:**
 
-### Workflow Diagram
+- Business analysts who need technical specifications
+- Consultants who generate proposals rapidly
+- Technical teams who require requirements clarity
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                     USER INPUT (Ambiguous Business Need)         │
-└────────────────────────────┬────────────────────────────────────┘
-                             ↓
-┌─────────────────────────────────────────────────────────────────┐
-│                  AGENT 1: PROBLEM DEFINER                       │
-│  • Identify actors/stakeholders                                 │
-│  • Define system inputs/outputs                                 │
-│  • Generate clarification questions (HITL)                      │
-│  • Make explicit assumptions                                    │
-└────────────────────────────┬────────────────────────────────────┘
-                             ↓
-                    ┌────────────────┐
-                    │ Sufficient     │───NO──→ Frontend requests feedback
-                    │ Information?   │                   ↓
-                    └────────────────┘          User provides answers
-                             ↓                           ↓
-                           YES                          │
-                             ↓              Frontend triggers next iteration
-                             ↓                           ↓
-┌─────────────────────────────────────────────────────────────────┐
-│                  AGENT 2: TECHNICAL SOLVER                      │
-│  • Design architecture and solution approach                    │
-│  • Identify risks and mitigation strategies                     │
-│  • Generate Mermaid diagrams                                    │
-│  • Generate technical questions (HITL)                          │
-└────────────────────────────┬────────────────────────────────────┘
-                             ↓
-                    ┌────────────────┐
-                    │ Sufficient     │───NO──→ Frontend requests feedback
-                    │ Solution?      │                   ↓
-                    └────────────────┘          User provides technical feedback
-                             ↓                           ↓
-                           YES                          │
-                             ↓              Frontend triggers next iteration
-                             ↓                           ↓
-┌─────────────────────────────────────────────────────────────────┐
-│                      AGENT 3: FORMATTER                         │
-│  • Assemble Markdown proposal                                   │
-│  • Structure with sections and formatting                       │
-│  • Produce final deliverable                                    │
-└────────────────────────────┬────────────────────────────────────┘
-                             ↓
-                    ┌────────────────┐
-                    │  FINAL OUTPUT  │
-                    │  Structured    │
-                    │  Technical     │
-                    │  Proposal      │
-                    └────────────────┘
+**The System in 5 Minutes:**
+
+```bash
+# 1. Install dependencies
+uv sync
+
+# 2. Configure API key
+echo "OPENAI_API_KEY=sk-your-key" > .env
+
+# 3. Start application
+uv run streamlit run frontend/app.py
+
+# 4. Open http://localhost:8501 and describe your problem
 ```
 
-**Important**: Iterations are managed explicitly by the frontend, not by backend self-loops. Each agent executes once per invocation, giving the frontend full control over when to continue or proceed. Both Agent 1 (Problem Definer) and Agent 2 (Technical Solver) support HITL feedback loops.
+---
 
-### State-Based Architecture
+## 2. SYSTEM ARCHITECTURE
 
-The entire workflow is driven by a single `ProposalGenerationState` TypedDict that flows through LangGraph:
+The system is designed as a unified "End-to-End" flow where Streamlit (UI) communicates with LangGraph (Orchestrator) through a shared State. The architecture follows a **Passive Interface** pattern: the UI executes no business logic, only displays state and captures user input.
+
+### End-to-End Flow
+
+```mermaid
+sequenceDiagram
+    participant U as User 👤
+    participant UI as Streamlit UI
+    participant G as LangGraph State
+    participant A1 as Agent 1<br/>(Problem Definer)
+    participant A2 as Agent 2<br/>(Technical Solver)
+    participant A3 as Agent 3<br/>(Formatter)
+
+    Note over U,A3: PHASE 1: Problem Definition
+    U->>UI: Describes ambiguous problem
+    UI->>G: create_initial_state(user_input)
+    G->>A1: invoke(problem_definer)
+    A1->>G: mutate state (actors, questions, assumptions)
+    G-->>UI: return state
+    UI->>U: Shows clarification questions
+
+    loop HITL: Feedback Iterations (max 3)
+        U->>UI: Answers questions
+        UI->>G: add_user_feedback() + invoke()
+        G->>A1: invoke(problem_definer)
+        A1->>G: mutate state (refines analysis)
+        G-->>UI: return state
+        UI->>U: Shows new questions or confirmation
+    end
+
+    Note over U,A3: PHASE 2: Technical Solution (auto-transition)
+    G->>G: ready_for_next_phase=True
+    G->>A2: invoke(technical_solver)
+    A2->>G: mutate state (technical_solution, diagram, risks)
+    G-->>UI: return state
+    UI->>U: Shows architecture and risks
+
+    loop HITL: Feedback Iterations (max 3)
+        U->>UI: Feedback on solution
+        UI->>G: add_solution_feedback() + invoke()
+        G->>A2: invoke(technical_solver)
+        A2->>G: mutate state (refines solution)
+        G-->>UI: return state
+        UI->>U: Shows updated solution
+    end
+
+    Note over U,A3: PHASE 3: Formatting (auto-transition)
+    G->>G: ready_for_next_phase=True
+    G->>A3: invoke(formatter)
+    A3->>G: mutate state (final_proposal markdown)
+    G-->>UI: return state
+    UI->>U: Shows downloadable final proposal
+```
+
+### System Components
+
+**Backend (LangGraph)**
+- **Orchestrator**: Builds the state graph, registers agents, and defines conditional edges
+- **Agents**: 3 isolated nodes that execute specific logic
+- **State**: TypedDict object that flows through the graph (single source of truth)
+
+**Frontend (Streamlit)**
+- **Session State**: Mirror of LangGraph State for UI persistence
+- **Components**: Passive renderers for displaying state data
+- **Handlers**: Capture user input and trigger workflow executions
+
+**Prompts (Externalized)**
+- Versioned templates in `prompts/v1/`
+- Dynamic injection via environment variables
+- Mandatory changelog for changes
+
+### The Passive Interface Pattern
+
+The UI **never** executes business logic. Its responsibilities are limited to:
+
+1. **Read State**: Display data from `st.session_state.current_state`
+2. **Capture Input**: Get user feedback
+3. **Trigger Workflow**: Call `workflow.invoke()` or `workflow.stream()`
+
+All intelligence (analysis, decisions, validations) resides in the backend agents.
+
+---
+
+## 3. THE AGENT HEART (LANGGRAPH)
+
+LangGraph is the central orchestrator that manages flow between agents through a **State Graph**. The state mutates as it passes through each node, and conditional edges determine the next step based on state flags (`ready_for_next_phase`, `current_phase`).
+
+### Graph Nodes
+
+```mermaid
+graph LR
+    START([Start]) --> PD[problem_definer<br/>Agent 1]
+
+    PD -->|ready_for_next_phase=True| TS[technical_solver<br/>Agent 2]
+    PD -->|ready_for_next_phase=False| END1([Wait for UI Feedback])
+
+    TS -->|ready_for_next_phase=True| FMT[formatter<br/>Agent 3]
+    TS -->|ready_for_next_phase=False| END2([Wait for UI Feedback])
+
+    FMT --> END([Final Proposal])
+
+    style PD fill:#e1f5ff
+    style TS fill:#fff4e1
+    style FMT fill:#e8f5e9
+    style END1 fill:#ffebee
+    style END2 fill:#ffebee
+```
+
+**Implemented Nodes:**
+
+1. **problem_definer** (Agent 1)
+   - **Input**: `user_input` + `feedback_history`
+   - **Output**: `actors`, `system_inputs`, `system_outputs`, `clarification_questions`, `assumptions`, `problem_context`
+   - **Logic**: Analyzes requirements, identifies stakeholders, generates 3-5 questions if information is missing
+   - **Exit condition**: `ready_for_next_phase=True` when sufficient information gathered
+
+2. **technical_solver** (Agent 2)
+   - **Input**: `actors`, `system_inputs`, `system_outputs`, `solution_feedback_history`
+   - **Output**: `technical_solution` (architecture_summary, technical_risks, mermaid_diagram, solution_questions)
+   - **Logic**: Designs architecture, identifies risks with severity, generates Mermaid diagram
+   - **Exit condition**: `ready_for_next_phase=True` when solution is approved
+
+3. **formatter** (Agent 3)
+   - **Input**: All previous fields
+   - **Output**: `final_proposal.markdown_content`
+   - **Logic**: Assembles Markdown template with all data (deterministic)
+   - **Exit condition**: Always proceeds to `END`
+
+### Conditional Edges
+
+Conditional edges decide flow based on state:
+
+```python
+# Edge: problem_definer → technical_solver | END
+def route_after_phase1(state: ProposalGenerationState) -> Literal["technical_solver", "__end__"]:
+    if state.get("ready_for_next_phase", False):
+        state["current_phase"] = "phase_2"  # Auto-advance
+        return "technical_solver"
+    return "__end__"  # UI handles HITL
+
+# Edge: technical_solver → formatter | END
+def route_after_phase2(state: ProposalGenerationState) -> Literal["formatter", "__end__"]:
+    if state.get("ready_for_next_phase", False):
+        state["current_phase"] = "phase_3"  # Auto-advance
+        return "formatter"
+    return "__end__"  # UI handles HITL
+```
+
+**Important**: The UI controls iterations, NOT the backend. When a node completes with `ready_for_next_phase=False`, the workflow terminates and the UI decides when to re-invoke it with feedback.
+
+### Phase State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> Phase1: Initial user_input
+
+    Phase1 --> Phase1: Feedback received<br/>(iteration_count < 3)
+    Phase1 --> Phase2: ready_for_next_phase=True<br/>(sufficient information)
+
+    Phase2 --> Phase2: Solution feedback received<br/>(iteration_count < 3)
+    Phase2 --> Phase3: ready_for_next_phase=True<br/>(solution approved)
+
+    Phase3 --> [*]: final_proposal generated
+
+    note right of Phase1
+        Agent 1: Problem Definer
+        Generates clarification questions
+        Identifies stakeholders
+        Makes explicit assumptions
+    end note
+
+    note right of Phase2
+        Agent 2: Technical Solver
+        Designs architecture
+        Identifies risks (high/medium/low)
+        Generates Mermaid diagram
+    end note
+
+    note right of Phase3
+        Agent 3: Formatter
+        Assembles final Markdown
+        Professional formatting
+    end note
+```
+
+### Persistence and Checkpointing
+
+**Checkpointers** (future): LangGraph supports state persistence through checkpointers. This enables:
+
+- Resuming interrupted workflows
+- Debugging intermediate states
+- Implementing "time travel" for inspection
+
+Currently, state is maintained in Streamlit session state memory.
+
+### Error Handling in Nodes
+
+Each node implements try-catch for:
+
+1. **JSON parsing errors**: Retry with stricter prompt
+2. **LLM errors**: Log error and return partial state
+3. **Timeouts**: Configure appropriate timeout in LLM calls
+
+Critical errors propagate to the UI for user display.
+
+---
+
+## 4. INTERFACE AND USER EXPERIENCE (STREAMLIT)
+
+Streamlit implements a chat-based interface following the **Passive Interface** pattern. The UI only reads state and captures user input; all business logic resides in the agents.
+
+### Session State Structure
+
+```python
+st.session_state = {
+    # Backend workflow (orchestrator)
+    "workflow": ProposalOrchestrator,
+
+    # Current state mirror (LangGraph State)
+    "current_state": ProposalGenerationState,
+
+    # Chat interface
+    "messages": List[Dict[role, content]],  # Conversation history
+
+    # HITL flags
+    "awaiting_feedback": bool,  # True if waiting for user response
+    "iteration_count": int,      # Iteration counter (0-3)
+
+    # Observability
+    "agent_thoughts": List[str], # Agent thoughts for display
+}
+```
+
+**Key**: `st.session_state.current_state` is a mirror of the LangGraph State. When the backend returns an updated state, the UI completely replaces this field.
+
+### UI Components
+
+The component architecture is organized in three layers:
+
+```mermaid
+graph TB
+    subgraph "LAYER 1: Data Renderers"
+        MC[render_message_history<br/>Chat history]
+        AC[render_actors<br/>Stakeholder cards]
+        QC[render_questions<br/>Clarification questions]
+        AS[render_assumptions<br/>Agent assumptions]
+        TSC[render_technical_solution_details<br/>Solution expander]
+        MR[render_mermaid_diagram<br/>Interactive diagrams]
+        FP[render_final_proposal<br/>Markdown document]
+    end
+
+    subgraph "LAYER 2: Input Components"
+        II[render_initial_input<br/>Problem textarea]
+        FI[render_feedback_input<br/>Feedback form]
+    end
+
+    subgraph "LAYER 3: Event Handlers"
+        HIS[handle_initial_submission<br/>Start workflow]
+        HFS[handle_feedback_submission<br/>Route to Phase 1/2 handler]
+        HP2[handle_phase2_transition<br/>Auto-advance to Phase 2]
+        HS2[handle_solution_feedback_submission<br/>Phase 2 HITL]
+        HR[handle_reset<br/>Clear session]
+    end
+
+    MC -.->|Reads| current_state
+    AC -.->|Reads| current_state
+    QC -.->|Reads| current_state
+    TSC -.->|Reads| current_state
+
+    II --> HIS
+    FI --> HFS
+    HIS -->|Invokes| workflow
+    HFS -->|Invokes| workflow
+    HP2 -->|Detects| current_state
+    HS2 -->|Invokes| workflow
+
+    style MC fill:#e3f2fd
+    style AC fill:#e3f2fd
+    style TSC fill:#fff3e0
+    style FP fill:#e8f5e9
+    style HIS fill:#fce4ec
+    style HFS fill:#fce4ec
+```
+
+### User Journey Flow
+
+```mermaid
+flowchart TD
+    START([User opens app]) --> WELCOME[Welcome Screen]
+
+    WELCOME --> INPUT[User describes problem]
+    INPUT --> HIS[handle_initial_submission]
+
+    HIS --> WORKFLOW1[Workflow executes Agent 1]
+
+    WORKFLOW1 --> CHECK{Has<br/>questions?}
+
+    CHECK -->|Yes| QUESTIONS[Show questions in chat]
+    CHECK -->|No| PHASE2_READY[Mark ready_for_next_phase]
+
+    QUESTIONS --> FEEDBACK[User responds]
+    FEEDBACK --> HFS[handle_feedback_submission]
+
+    HFS --> WORKFLOW1
+
+    PHASE2_READY --> HP2[handle_phase2_transition]
+    HP2 --> WORKFLOW2[Workflow executes Agent 2]
+
+    WORKFLOW2 --> CHECK2{Has technical<br/>questions?}
+
+    CHECK2 -->|Yes| SOLUTION_Q[Show solution + questions]
+    CHECK2 -->|No| PHASE3_READY[Mark ready_for_next_phase]
+
+    SOLUTION_Q --> SOLUTION_FEEDBACK[User gives feedback]
+    SOLUTION_FEEDBACK --> HS2[handle_solution_feedback_submission]
+
+    HS2 --> WORKFLOW2
+
+    PHASE3_READY --> WORKFLOW3[Workflow executes Agent 3]
+    WORKFLOW3 --> FINAL[Show final proposal]
+
+    FINAL --> DONE([Process completed])
+
+    style WELCOME fill:#e1f5fe
+    style QUESTIONS fill:#fff9c4
+    style SOLUTION_Q fill:#fff9c4
+    style FINAL fill:#c8e6c9
+    style DONE fill:#c8e6c9
+```
+
+### Phase-Specific Features
+
+**Phase 1 - Problem Definition:**
+- 💬 Chat-based questions display
+- 👥 Actor cards with roles/interests
+- 💭 Assumptions list
+- 📋 Problem context (in-scope, out-of-scope)
+- 🔄 Iteration indicator (X/3)
+
+**Phase 2 - Technical Solution:**
+- 🏗️ Architecture summary in chat
+- ⚠️ Technical risks with severity tags (🔴high, 🟡medium, 🟢low)
+- 📊 Interactive Mermaid diagram (Kroki.io renderer)
+- 🤔 Technical questions in chat
+- 🔍 Expander with full details
+
+**Phase 3 - Final Proposal:**
+- 📄 Rendered Markdown document
+- 💾 Download button (.md file)
+- 📋 Copy to clipboard button
+- 🔍 Expanders to review Phase 1 and Phase 2
+
+---
+
+## 5. COMMUNICATION CONTRACT
+
+The contract between Streamlit and LangGraph is defined through the **State Schema** (`ProposalGenerationState`). This TypedDict is the single source of truth and specifies which fields each agent reads/writes.
+
+### State Schema
 
 ```python
 class ProposalGenerationState(TypedDict):
-    # Input
-    user_input: str
+    # =========================================================================
+    # INPUT FIELDS (Populated by UI)
+    # =========================================================================
+    user_input: str  # Raw business problem description
 
-    # Agent 1 outputs
-    actors: list[Actor]
-    system_inputs: list[str]
-    system_outputs: list[str]
-    clarification_questions: list[str]
-    assumptions: list[str]
-    problem_context: dict
+    # =========================================================================
+    # PHASE 1: PROBLEM DEFINITION (Agent 1 - Problem Definer)
+    # =========================================================================
+    actors: list[Actor]  # Identified stakeholders
+    system_inputs: list[str]  # System inputs
+    system_outputs: list[str]  # System outputs
+    clarification_questions: list[str]  # 3-5 HITL questions
+    assumptions: list[str]  # Explicit assumptions
+    problem_context: dict[str, Any]  # Structured analysis
 
-    # HITL flow control
-    feedback_history: list[str]
-    iteration_count: int
-    ready_for_next_phase: bool
-    current_phase: Literal["phase_1", "phase_2", "phase_3"]
-    solution_feedback_history: list[str]
+    # =========================================================================
+    # HITL STATE (Read/Write by both UI and Agents)
+    # =========================================================================
+    feedback_history: list[str]  # Phase 1 feedback history
+    solution_feedback_history: list[str]  # Phase 2 feedback history
+    iteration_count: int  # Current iteration (0-3)
+    ready_for_next_phase: bool  # Phase transition flag
+    current_phase: Literal["phase_1", "phase_2", "phase_3"]  # Routing
 
-    # Agent 2 outputs
-    technical_solution: TechnicalSolution
+    # =========================================================================
+    # PHASE 2: TECHNICAL SOLUTION (Agent 2 - Technical Solver)
+    # =========================================================================
+    technical_solution: TechnicalSolution  # Pydantic model with:
+        # - architecture_summary: str (2-3 line summary)
+        # - architecture_description: str (detailed)
+        # - technical_risks: list[dict] (severity, category)
+        # - risk_mitigations: list[dict] (strategies)
+        # - mermaid_diagram: str (code)
+        # - solution_questions: list[str] (HITL)
+        # - solution_assumptions: list[str]
 
-    # Agent 3 outputs
-    final_proposal: FinalProposal
+    # =========================================================================
+    # PHASE 3: FORMATTING (Agent 3 - Formatter)
+    # =========================================================================
+    final_proposal: FinalProposal  # Pydantic model with:
+        # - markdown_content: str (final document)
 ```
 
-All agent communication happens through state mutations. The UI is passive and only reads/displays state.
+### Pydantic Model: Actor
 
-### Tech Stack
-- **Backend**: Python 3.x, LangGraph, LangChain
-- **Frontend**: Streamlit (passive interface pattern)
-- **Configuration**: Pydantic Settings
-- **Testing**: Pytest with contract-based validation
+```python
+class Actor(BaseModel):
+    name: str  # Stakeholder name
+    role: str  # Role in the system
+    interests: list[str]  # Interests or concerns
+    expectations: list[str]  # Expectations or requirements
+```
+
+### Data Flow Between Components
+
+**1. UI → Backend (Initial Request)**
+```json
+{
+  "user_input": "I need an inventory management system for my retail stores",
+  "current_phase": "phase_1",
+  "iteration_count": 0,
+  "feedback_history": [],
+  "ready_for_next_phase": false,
+  "actors": [],
+  "clarification_questions": [],
+  "assumptions": []
+}
+```
+
+**2. Backend → UI (After Agent 1)**
+```json
+{
+  "actors": [
+    {
+      "name": "Store Manager",
+      "role": "Operations",
+      "interests": ["Real-time visibility", "Low stock alerts"],
+      "expectations": ["Inventory dashboard", "Automated reports"]
+    }
+  ],
+  "clarification_questions": [
+    "How many stores do you need to connect?",
+    "Do you need supplier integration?",
+    "What SKU volume do you handle?"
+  ],
+  "assumptions": [
+    "System must support real-time updates",
+    "There will be a web interface for store staff"
+  ],
+  "current_phase": "phase_1",
+  "ready_for_next_phase": false,
+  "iteration_count": 0
+}
+```
+
+**3. UI → Backend (With Feedback)**
+```json
+{
+  "user_input": "...",  // Original
+  "feedback_history": ["We have 5 stores in Bogotá, handling 1000 SKUs"],
+  "iteration_count": 1,
+  "ready_for_next_phase": false,
+  "actors": [...],  // Preserved from previous
+  "assumptions": [...],  // Preserved
+  "current_phase": "phase_1"
+}
+```
+
+**4. Backend → UI (Phase 2 Complete)**
+```json
+{
+  "technical_solution": {
+    "architecture_summary": "Cloud-based system with microservices, REST API, PostgreSQL database for inventory and Redis for cache.",
+    "architecture_description": "Technical details...",
+    "technical_risks": [
+      {"risk": "Synchronization latency", "severity": "high", "category": "performance"},
+      {"risk": "Data loss from disconnection", "severity": "medium", "category": "availability"}
+    ],
+    "risk_mitigations": [
+      {"mitigation": "Implement message queue for async sync", "addresses": "Latency"},
+      {"mitigation": "Offline mode with sync when reconnects", "addresses": "Data loss"}
+    ],
+    "mermaid_diagram": "graph TD\n  A[Web Frontend] --> B[API Gateway]\n  B --> C[Inventory Service]\n  ...",
+    "solution_questions": [
+      "Do you prefer on-premise or cloud deployment?",
+      "Do you need authentication with roles per store?"
+    ],
+    "solution_assumptions": [
+      "PostgreSQL will be used as main database",
+      "Architecture will be microservices for scalability"
+    ]
+  },
+  "current_phase": "phase_2",
+  "ready_for_next_phase": false,
+  "iteration_count": 0
+}
+```
+
+### Validation Rules
+
+**In Backend (Agents):**
+- `clarification_questions` must have 3-5 items
+- `technical_risks` must include `severity` field ("high", "medium", "low")
+- `mermaid_diagram` must use basic syntax (graph TD/LR, nodes, edges)
+- `iteration_count` must never exceed `MAX_FEEDBACK_ITERATIONS`
+
+**In Frontend (UI):**
+- `current_state` must always be a valid dict
+- `feedback_input` cannot be empty before submitting
+- `workflow` must be initialized before invoking
+
+---
+
+## 6. INSTALLATION AND DEPLOYMENT GUIDE
+
+### Prerequisites
+
+- **Python**: 3.10 or higher
+- **uv**: Package manager (install with `pip install uv`)
+- **OpenAI API Key**: Get it at https://platform.openai.com/api-keys
+
+### Quick Installation (5 minutes)
+
+#### 1. Clone and Navigate to Project
+
+```bash
+git clone <repository-url>
+cd xpertgroup_ai_test
+```
+
+#### 2. Install Dependencies
+
+```bash
+uv sync
+```
+
+This will install all required packages:
+- `langchain-openai` - LLM integration
+- `langgraph` - Workflow orchestration
+- `pydantic-settings` - Configuration
+- `streamlit` - UI framework
+
+#### 3. Configure Environment Variables
+
+Create `.env` file in project root:
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and add your API key:
+
+```bash
+# Required
+OPENAI_API_KEY=sk-your-actual-api-key-here
+
+# Optional (with defaults)
+LLM_MODEL=gpt-5.4-mini
+LLM_TEMPERATURE=0.7
+MAX_FEEDBACK_ITERATIONS=3
+LOG_LEVEL=INFO
+```
+
+#### 4. Start the Application
+
+```bash
+# From project root
+uv run streamlit run frontend/app.py
+```
+
+The UI will open automatically at `http://localhost:8501`
+
+---
+
+## Design Principles
+
+1. **Strict Separation of Concerns**
+   - Passive Interface: UI only reads state and captures input
+   - Isolated Agents: No direct communication, only via State
+   - Centralized Orchestration: LangGraph manages all flow
+
+2. **Prompts as Code**
+   - Semantic versioning with mandatory changelog
+   - Externalized from source code
+   - Dynamic injection via environment variables
+
+3. **State-Based Architecture**
+   - LangGraph State is the single source of truth
+   - TypedDict ensures strict contracts
+   - Serializable state mutations
+
+4. **Contract-Based Testing**
+   - Format validation (Markdown, Mermaid, JSON schemas)
+   - Unit tests per agent
+   - Mandatory regression when changing prompts
+
+5. **Observability**
+   - Flat-file logs for each execution
+   - Agent thoughts exposed in UI
+   - Iterable feedback history
+
+---
 
 ## Project Structure
 
@@ -137,599 +665,29 @@ All agent communication happens through state mutations. The UI is passive and o
 xpertgroup_ai_test/
 ├── backend/
 │   ├── agents/
-│   │   ├── problem_definer.py     # Problem Definer agent implementation
-│   │   └── technical_solver.py    # Technical Solver agent implementation
-│   ├── config.py                  # Pydantic Settings configuration
-│   ├── logs_config.py             # Logging setup (flat-file)
-│   ├── orchestrator.py            # LangGraph workflow orchestration
-│   └── state.py                   # Typed State definition (Pydantic models)
+│   │   ├── problem_definer.py      # Agent 1: Problem Definer
+│   │   ├── technical_solver.py     # Agent 2: Technical Solver
+│   │   └── formatter.py            # Agent 3: Formatter
+│   ├── config.py                   # Pydantic Settings
+│   ├── logs_config.py              # Logging setup (flat-file)
+│   ├── orchestrator.py             # LangGraph workflow orchestration
+│   └── state.py                    # Typed State definition
 ├── frontend/
-│   ├── app.py                     # Streamlit UI application
-│   ├── components.py              # Reusable UI components
-│   ├── .env.example               # Frontend environment variables template
-│   └── README.md                  # Frontend-specific documentation
+│   ├── app.py                      # Streamlit UI application
+│   ├── components.py               # Reusable UI components
+│   └── .env.example               # Environment variables template
 ├── prompts/
 │   ├── v1/
-│   │   ├── problem_definer_prompt.txt  # Problem Definer prompt template
-│   │   ├── technical_solver_prompt.txt # Technical Solver prompt template
-│   │   └── formatter_prompt.txt        # Formatter prompt template
+│   │   ├── problem_definer_prompt.txt
+│   │   ├── technical_solver_prompt.txt
+│   │   └── formatter_prompt.txt
 │   └── CHANGELOG.md               # Prompt version history
 ├── tests/                         # Contract-based unit tests
 ├── logs/                          # Agent thought logs (gitignored)
 └── docs/                          # Requirements and documentation
 ```
 
-### Key Components
+---
+MIT
 
-**State Management** (`backend/state.py`)
-- `Actor`: Pydantic model for stakeholder information (name, role, interests, expectations)
-- `ProposalGenerationState`: LangGraph TypedDict defining the complete workflow state
-- Single source of truth for all agent communication
-
-**Agent Implementations** (`backend/agents/`)
-- Each agent is isolated and receives/returns state mutations
-- No direct inter-agent communication
-- Logging integrated for observability at decision points
-- JSON-structured LLM outputs for reliable parsing
-
-**Orchestrator** (`backend/orchestrator.py`)
-- LangGraph StateGraph definition with all agents
-- Simple edge-based flow (no conditional loops - frontend manages iterations)
-- Each agent executes once per invocation, then terminates
-- Workflow execution via `invoke()` (blocking) or `stream()` (real-time updates)
-- Factory function `create_proposal_workflow()` for easy instantiation
-- Frontend handles iteration logic and feedback collection
-
-**Prompt Templates** (`prompts/v1/`)
-- Externalized from code for version control
-- Semantic versioning with changelog documentation
-- JSON-structured outputs with explicit schema definitions
-- Few-shot examples for consistent behavior
-
-**Frontend** (`frontend/`)
-- Streamlit-based user interface following passive interface pattern
-- Chat-based interaction for HITL workflow across both Phase 1 and Phase 2
-- Real-time agent thinking display and state visualization
-- Session state management for workflow persistence
-- NO business logic - only displays state and captures user input
-- **Important**: Automatically configures Python path to resolve imports from `backend/` modules
-
-**Phase 1 Components**:
-- `render_actors()`: Stakeholder cards with roles and interests
-- `render_questions()`: Clarification questions display
-- `render_assumptions()`: Agent assumptions with validation
-- `render_problem_context()`: Scope boundaries and objectives
-
-**Phase 2 Components**:
-- `render_technical_solution_details()`: Full technical solution expander with architecture, risks, Mermaid diagram, and assumptions
-- `render_mermaid_diagram()`: Architecture diagram rendering via markdown code blocks
-- `render_solution_questions()`: Technical question formatting for chat display
-- `render_technical_risks_summary()`: Risk analysis with severity tags (🔴alta, 🟡media, 🟢baja)
-
-**Frontend Handlers** (`frontend/app.py`)
-- `handle_initial_submission()`: Routes to Phase 1 or Phase 2 based on workflow result
-- `handle_phase2_transition()`: Manages automatic Phase 1 → Phase 2 transition
-- `handle_feedback_submission()`: Routes to correct handler based on `current_phase`
-- `handle_solution_feedback_submission()`: Processes Phase 2 feedback, updates `solution_feedback_history`
-- `execute_workflow_stream()`: Executes workflow with state streaming
-- `handle_reset()`: Clears session state for fresh start
-
-## Setup Instructions
-
-### Prerequisites
-- Python 3.10+
-- [uv](https://github.com/astral-sh/uv) package manager
-- OpenAI API key (or compatible LLM provider)
-
-### Quick Start (5 minutes)
-
-1. **Clone and navigate to project**
-   ```bash
-   git clone <repository-url>
-   cd xpertgroup_ai_test
-   ```
-
-2. **Install dependencies**
-   ```bash
-   uv sync
-   ```
-
-   This will install all required packages including:
-   - `langchain-openai` - LLM integration
-   - `langgraph` - Workflow orchestration
-   - `pydantic-settings` - Configuration management
-   - `streamlit` - UI framework
-
-3. **Configure environment variables**
-
-   Create `.env` file in project root:
-   ```bash
-   cp .env.example .env
-   ```
-
-   Edit `.env` and add your OpenAI API key:
-   ```bash
-   OPENAI_API_KEY=sk-your-actual-api-key-here
-   ```
-
-   Optional configurations:
-   - `LLM_MODEL`: Model to use (default: gpt-5.4-mini)
-   - `LLM_TEMPERATURE`: Response creativity 0.0-2.0 (default: 0.7)
-   - `MAX_FEEDBACK_ITERATIONS`: Feedback rounds limit 1-10 (default: 3)
-   - `LOG_LEVEL`: Logging verbosity (default: INFO)
-
-4. **Start the application**
-   ```bash
-   # From the project root directory
-   uv run streamlit run frontend/app.py
-   ```
-
-   The UI will open automatically at `http://localhost:8501`
-
-   **Note:** The application handles Python path resolution internally. If you encounter import errors, ensure you're running from the project root directory (`xpertgroup_ai_test/`).
-
-5. **Verify installation**
-
-   Optional: Run tests to verify backend functionality:
-   ```bash
-   uv run pytest tests/ -v
-   ```
-
-### Environment Variables Reference
-
-**Required:**
-- `OPENAI_API_KEY`: Your OpenAI API key (get from https://platform.openai.com/api-keys)
-
-**Optional:**
-- `LLM_MODEL`: LLM model identifier (default: gpt-5.4-mini)
-- `LLM_TEMPERATURE`: Response creativity 0.0-2.0 (default: 0.7)
-- `MAX_FEEDBACK_ITERATIONS`: Maximum feedback rounds 1-10 (default: 3)
-- `LOG_LEVEL`: DEBUG, INFO, WARNING, ERROR, CRITICAL (default: INFO)
-- `PROMPTS_BASE_PATH`: Path to prompt templates (default: prompts)
-- `LOGS_PATH`: Path to log files (default: logs)
-
-## Usage
-
-### Using the Web Interface
-
-The Streamlit UI provides a chat-based interface for interacting with the system:
-
-1. **Welcome Screen**: Enter your business problem description
-2. **Phase 1 - Problem Definition**: Agent 1 asks 3-5 questions to understand your needs
-   - Identifies stakeholders, system inputs/outputs, scope boundaries
-   - Makes explicit assumptions for validation
-   - Iterates until sufficient information gathered
-3. **Phase 2 - Solution Design** (Automatic Transition): Agent 2 proposes technical architecture
-   - **Automatic**: When Phase 1 completes, automatically advances to Phase 2
-   - Displays architecture summary in chat
-   - Shows technical risks with severity levels (alta/media/baja)
-   - Presents Mermaid architecture diagram
-   - Generates 3-5 technical clarification questions (HITL)
-   - Iterates with your feedback until solution approved
-4. **Results**: View complete proposal with actors, solution, risks, and diagrams
-
-**Phase 2 Features**:
-- 🏗️ Architecture overview with detailed description
-- ⚠️ Risk analysis with mitigation strategies (side-by-side display)
-- 📊 Mermaid architecture diagrams
-- 💭 Technical assumptions and constraints
-- 🤔 Technical questions on architecture, technology stack, scalability, deployment
-- 🔄 HITL iteration to refine solution based on your feedback
-
-The interface displays:
-- 💬 Conversation history with all agent messages (Phase 1 and Phase 2)
-- 🧠 Agent thinking process (in sidebar)
-- 📊 Progress indicators (current phase with icons, iteration count)
-  - 📝 Phase 1: Problem Definition
-  - 🏗️ Phase 2: Technical Solution
-  - 📄 Phase 3: Formatting (coming soon)
-- 👥 Identified stakeholders and their interests (Phase 1)
-- ❓ Clarification questions with feedback input (Phase 1) or technical questions (Phase 2)
-- 📋 Complete problem context and assumptions (Phase 1)
-- 🏗️ Technical solution with architecture description (Phase 2)
-- ⚠️ Risk analysis with severity tags: 🔴alta, 🟡media, 🟢baja (Phase 2)
-- 📊 Mermaid architecture diagrams (Phase 2)
-- 🔍 Expander with full technical details (Phase 2)
-
-### Starting the Application
-
-From the project root directory (`xpertgroup_ai_test/`), run:
-
-```bash
-uv run streamlit run frontend/app.py
-```
-
-The UI will open at `http://localhost:8501`
-
-**Important:** Always run this command from the project root directory. The frontend automatically configures Python's path to resolve imports from `backend/` and `frontend/` modules.
-
-### Programmatic Usage
-
-You can also use the workflow directly from Python code:
-
-```python
-from langchain_openai import ChatOpenAI
-from backend.orchestrator import create_proposal_workflow, create_initial_state, add_user_feedback
-
-# Initialize workflow with LLM
-llm = ChatOpenAI(model="gpt-5.4-mini", temperature=0.7)
-workflow = create_proposal_workflow(llm)
-
-# Start with user input
-state = create_initial_state("I need an inventory management system for my retail stores")
-result = workflow.invoke(state)
-
-# Check if clarification is needed
-if len(result["clarification_questions"]) > 0:
-    print("Clarification needed:")
-    for q in result["clarification_questions"]:
-        print(f"  - {q}")
-
-    # Collect user feedback and re-invoke
-    user_feedback = "We have 5 stores that need real-time sync"
-    state = add_user_feedback(result, user_feedback)
-    result = workflow.invoke(state)
-
-# Access final results
-print(f"Actors identified: {len(result['actors'])}")
-print(f"System inputs: {result['system_inputs']}")
-```
-
-### Streaming Mode
-
-For real-time UI updates, use the streaming interface:
-
-```python
-for state_update in workflow.stream(initial_state):
-    current_node = list(state_update.keys())[0]
-    print(f"Processing: {current_node}")
-
-    # Update UI with intermediate results
-    if current_node == "problem_definer":
-        questions = state_update[current_node]["clarification_questions"]
-        display_questions_to_user(questions)
-```
-
-## Configuration
-
-### Environment Variables
-
-See `.env.example` for all available configuration options:
-
-**Agent Behavior**
-- `MAX_FEEDBACK_ITERATIONS`: Feedback loop limit (1-10)
-- `LLM_TEMPERATURE`: Response creativity (0.0-2.0)
-
-**Paths**
-- `PROMPTS_BASE_PATH`: Prompt templates directory
-- `PROBLEM_DEFINER_PROMPT_PATH`: Problem Definer prompt template
-- `TECHNICAL_SOLVER_PROMPT_PATH`: Technical Solver prompt template
-- `FORMATTER_PROMPT_PATH`: Formatter prompt template
-- `LOGS_PATH`: Log files directory
-
-**Logging**
-- `LOG_LEVEL`: DEBUG, INFO, WARNING, ERROR, CRITICAL
-
-### Prompt Versioning
-
-Prompts follow semantic versioning and are externalized as code:
-
-```
-prompts/
-├── v1/
-│   ├── problem_definer_prompt.txt
-│   ├── technical_solver_prompt.txt
-│   └── formatter_prompt.txt
-└── CHANGELOG.md
-```
-
-When updating prompts:
-1. Edit the prompt template
-2. Update `CHANGELOG.md` with version, reason, and expected behavior changes
-3. Run regression tests to validate changes
-
-## Key Principles
-
-1. **Strict Separation of Concerns**
-   - UI is passive (reads state, captures input, manages iteration flow)
-   - Agents are isolated (no direct communication, execute once per invocation)
-   - LangGraph orchestrates everything through state mutations
-   - Frontend explicitly controls when to continue iterations vs. proceed to next phase
-   - Both Agent 1 (Problem Definer) and Agent 2 (Technical Solver) support HITL feedback loops
-
-2. **State-Based Architecture**
-   - LangGraph State is the single source of truth
-   - All communication happens through State mutations
-   - Typed state with Pydantic models ensures contract compliance
-
-3. **Prompts as Code**
-   - Versioned, externalized templates
-   - Changelog required for updates
-   - JSON-structured outputs for reliable parsing
-
-4. **Contract-Based Testing**
-   - Validate outputs (Markdown/Mermaid formats, JSON schemas)
-   - Unit tests per agent
-   - Regression tests for prompt versions
-
-5. **Passive UI Pattern**
-   - Frontend only reads/displays state
-   - Frontend only captures user input
-   - All business logic resides in backend agents
-   - UI framework (Streamlit) is replaceable without backend changes
-
-## Observability
-
-Logs are written to flat files in `logs/`:
-- `agent_YYYYMMDD_HHMMSS.log`: Timestamped log files
-- Contains agent thoughts, state transitions, and decisions
-- Format: `timestamp [level] module: message`
-
-Example log output:
-```
-2026-03-17 14:30:45 [INFO]   agent.problem_definer: Analyzing user input...
-2026-03-17 14:30:46 [INFO]   agent.problem_definer: (reasoning) Identifying stakeholders from context
-2026-03-17 14:30:47 [INFO]   agent.problem_definer: (decision) Identified 3 actors: Store Manager, Warehouse Staff, Customer
-2026-03-17 14:30:48 [INFO]   agent.problem_definer: (question) Generated 4 clarification questions
-2026-03-17 14:30:48 [INFO]   orchestrator: State transition: analyzing -> awaiting_feedback
-```
-
-### Logging Integration
-
-Agents automatically log at key points:
-- **Input analysis**: When parsing user input
-- **Decisions**: When identifying actors, generating questions, making assumptions
-- **State transitions**: When moving between workflow phases
-- **Errors**: When LLM parsing fails or unexpected conditions occur
-
-## Development Workflow
-
-### Adding a New Agent
-
-1. Create `backend/agents/new_agent.py` following the pattern in `problem_definer.py`
-2. Add prompt template to `prompts/v1/new_agent_prompt.txt`
-3. Update `prompts/CHANGELOG.md` with new prompt version
-4. Create unit tests in `tests/test_agents.py`
-5. Register agent node in `backend/orchestrator.py`
-6. Add conditional edges for workflow flow
-7. Update state schema in `backend/state.py` if new fields are needed
-
-### Updating Prompts
-
-1. Edit prompt template in `prompts/v1/`
-2. Update `prompts/CHANGELOG.md` with:
-   - Version change (e.g., v1.0.0 → v1.1.0)
-   - Reason for update
-   - Expected behavior changes
-3. Run regression tests: `pytest tests/test_prompts.py -v`
-4. Verify outputs with example inputs
-
-### Checking Agent Behavior
-
-```bash
-# View agent logs for last run
-cat logs/agent_$(ls -t logs/ | head -n 1)
-
-# Run specific agent tests
-uv run pytest tests/test_agents.py::test_problem_definer -v
-
-# Test prompt with example input
-uv run python -c "
-from backend.orchestrator import create_proposal_workflow, create_initial_state
-from langchain_openai import ChatOpenAI
-
-llm = ChatOpenAI(model='gpt-5.4-mini', temperature=0.7)
-workflow = create_proposal_workflow(llm)
-state = create_initial_state('I need a CRM system')
-result = workflow.invoke(state)
-print(result['clarification_questions'])
-"
-```
-
-### Adding Frontend Support for a New Agent Phase
-
-1. Create UI components in `frontend/components.py`:
-   - Render functions for agent outputs (questions, solutions, diagrams)
-   - Formatting helpers for chat messages
-   - Expander components for detailed views
-
-2. Add handlers in `frontend/app.py`:
-   - Transition handler: `handle_phaseX_transition()`
-   - Feedback handler: `handle_phaseX_feedback_submission()`
-   - Update routing logic in `handle_feedback_submission()`
-
-3. Update `main()` UI flow:
-   - Add phase status display in sidebar with icon
-   - Add conditional rendering based on `current_phase`
-   - Update feedback form to use phase-specific questions and handler
-
-4. Update imports in `frontend/app.py`:
-   - Import new components from `components.py`
-
-5. Test end-to-end:
-   - Verify automatic phase transitions work
-   - Test feedback loop iteration
-   - Validate UI displays correctly
-   - Check state persistence across phases
-
-## Testing
-
-### Run All Tests
-```bash
-uv run pytest
-```
-
-### Run Specific Test Suite
-```bash
-# Agent unit tests
-uv run pytest tests/test_agents.py -v
-
-# State validation tests
-uv run pytest tests/test_state.py -v
-
-# Prompt regression tests
-uv run pytest tests/test_prompts.py -v
-```
-
-### Test Coverage
-```bash
-uv run pytest --cov=backend --cov=frontend --cov-report=html
-```
-
-## Troubleshooting
-
-### Common Issues
-
-**Issue**: ImportError: attempted relative import with no known parent package
-- **Cause**: Running Streamlit from a different directory or import path misconfiguration
-- **Solution**:
-  1. Ensure you're running the command from the project root directory (`xpertgroup_ai_test/`)
-  2. Use the exact command: `uv run streamlit run frontend/app.py`
-  3. The frontend automatically handles Python path configuration internally
-  4. If the issue persists, verify that `frontend/app.py` and `frontend/components.py` contain the path setup code
-
-**Issue**: ModuleNotFoundError: No module named 'pydantic_settings' (or other dependencies)
-- **Cause**: Dependencies not installed after cloning the repository
-- **Solution**:
-  1. Run `uv sync` from the project root directory
-  2. Verify that the virtual environment is activated (uv handles this automatically)
-  3. Check that `pyproject.toml` contains all required dependencies
-
-**Issue**: Agents not responding
-- Check API keys in `.env`
-- Verify LLM model is accessible
-- Check logs in `logs/` for errors
-- Ensure `uv sync` has been run
-
-**Issue**: JSON parsing errors from LLM
-- Review logs for LLM raw output
-- Check prompt template for clear JSON instructions
-- Try lower `LLM_TEMPERATURE` for more structured outputs
-- Review `problem_definer_prompt.txt` for few-shot examples
-
-**Issue**: Mermaid diagrams not rendering
-- Ensure Agent 2 only uses basic syntax (boxes and lines)
-- Validate Mermaid syntax in [Mermaid Live Editor](https://mermaid.live)
-- Check that diagram syntax is compatible with markdown renderer
-
-**Issue**: State not updating in UI
-- Verify LangGraph State is being mutated correctly (not replaced)
-- Check Streamlit session state management
-- Review logs for state transition errors
-- Ensure `ready_for_next_phase` flag is set correctly
-
-**Issue**: Too many iterations in HITL loop
-- Check `MAX_FEEDBACK_ITERATIONS` in `.env` (default: 3)
-- Frontend enforces this limit before each feedback submission
-- Review prompt to ensure it's being specific enough
-- Verify `should_request_feedback()` logic in orchestrator
-
-**Issue**: Workflow not stopping for feedback
-- Verify that backend orchestrator has simple edges (no self-loops)
-- Check that frontend is managing iteration count correctly
-- Review `handle_feedback_submission()` in `frontend/app.py`
-- Ensure `iteration_count` increments after each feedback round
-
-**Issue**: Frontend won't start
-- Verify `uv sync` has been run to install dependencies
-- Check that `OPENAI_API_KEY` is set in `.env` file
-- Ensure Python 3.10+ is being used
-- Try clearing Streamlit cache: `streamlit cache clear`
-
-**Issue**: UI shows "Workflow not initialized"
-- Verify `OPENAI_API_KEY` in `.env` file is valid
-- Check API key has sufficient credits at https://platform.openai.com/account/usage
-- Restart Streamlit after updating `.env`
-
-**Issue**: Chat interface not updating
-- Click "Start Over" in sidebar to reset session state
-- Refresh browser page (Ctrl+R or Cmd+R)
-- Check browser console for JavaScript errors
-
-**Issue**: Phase 2 not starting after Phase 1 completion
-- **Cause**: Backend `ready_for_next_phase` flag not set or frontend not detecting transition
-- **Solution**:
-  1. Check that Agent 1 set `ready_for_next_phase=True` in state
-  2. Verify `current_phase="phase_2"` in state after workflow execution
-  3. Review logs for "Transitioned to Phase 2" message
-  4. Check `handle_phase2_transition()` in `frontend/app.py` is called
-
-**Issue**: Solution questions not displaying in Phase 2
-- **Cause**: `technical_solution.solution_questions` is empty or not populated
-- **Solution**:
-  1. Verify Agent 2 generated questions in backend logs
-  2. Check `solution_feedback_history` is separate from `feedback_history`
-  3. Ensure `render_solution_questions()` is called in handler
-  4. Review technical_solver_prompt.txt for question generation logic
-
-**Issue**: Mermaid diagram not rendering
-- **Cause**: Invalid Mermaid syntax or markdown rendering issue
-- **Solution**:
-  1. Check diagram syntax in `technical_solution.mermaid_diagram`
-  2. Validate syntax in [Mermaid Live Editor](https://mermaid.live)
-  3. Ensure diagram uses basic syntax (graph TD/LR, nodes, edges)
-  4. Check browser console for JavaScript errors
-  5. Verify `render_mermaid_diagram()` is using markdown code blocks
-
-**Issue**: Wrong feedback handler being used (Phase 1 vs Phase 2)
-- **Cause**: `current_phase` not set correctly in state
-- **Solution**:
-  1. Verify `current_phase="phase_2"` in state during Phase 2
-  2. Check routing logic in `handle_feedback_submission()`
-  3. Ensure Phase 2 uses `solution_feedback_history` (not `feedback_history`)
-  4. Review agent logs for phase transitions
-
-**Issue**: Technical solution details not showing in expander
-- **Cause**: `technical_solution` object is empty or None
-- **Solution**:
-  1. Check that Agent 2 completed successfully (no errors in logs)
-  2. Verify `technical_solution` field is populated in state
-  3. Ensure all 7 fields present: architecture_summary, architecture_description, technical_risks, risk_mitigations, mermaid_diagram, solution_questions, solution_assumptions
-  4. Check `render_technical_solution_details()` is being called
-
-### Development and Implementation Issues
-
-**Issue**: AttributeError: 'TechnicalSolution' object has no attribute 'get'
-- **Cause**: Attempting to access Pydantic object as dictionary with `.get()` method
-- **Solution**:
-  1. Change from: `current_state.get("technical_solution", {}).get("solution_questions", [])`
-  2. Change to: Access object attributes directly
-     ```python
-     solution = current_state.get("technical_solution")
-     questions = solution.solution_questions if solution else []
-     ```
-  3. Location: `frontend/app.py` line 667
-  4. This happens when treating Pydantic BaseModel objects as dictionaries
-
-**Issue**: AttributeError: 'StateGraph' object has no attribute 'add_conditional_edge'
-- **Cause**: Using incorrect LangGraph API method name (singular instead of plural)
-- **Solution**:
-  1. Change from: `workflow.add_conditional_edge(...)`
-  2. Change to: `workflow.add_conditional_edges(...)`
-  3. Location: `backend/orchestrator.py` line 130
-  4. LangGraph uses plural form for conditional edges with multiple destinations
-
-**Issue**: TypeError: handler() missing 1 required positional argument: 'feedback'
-- **Cause**: Handler function called without passing the feedback argument from session state
-- **Solution**:
-  1. Change from: `handler()`
-  2. Change to: `handler(st.session_state.feedback_input)`
-  3. Location: `frontend/components.py` line 628
-  4. Ensure feedback text is passed to handler functions that require it
-
-## Contributing
-
-1. Follow strict typing conventions (Pydantic or `typing` module)
-2. Add unit tests for new features
-3. Update documentation (README.md and CHANGELOG.md)
-4. Maintain prompt versioning discipline
-5. Log all key decisions and state transitions
-6. Ensure passive UI pattern (no business logic in frontend)
-
-## License
-
-[Add your license here]
-
-## Contact
-
-[Add contact information]
+David Jimenez Melo (djm9826@hotmail.com)
