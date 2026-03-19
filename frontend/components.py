@@ -37,21 +37,21 @@ def render_welcome_message() -> None:
     - Instructions for getting started
     """
     st.markdown("""
-    Welcome! I'm your AI-powered senior consultant. I'll help you transform
-    ambiguous business needs into structured technical proposals.
+    ¡Bienvenido! Soy tu consultor senior impulsado por IA. Te ayudaré a transformar
+    necesidades de negocio ambiguas en propuestas técnicas estructuradas.
 
-    **How it works:**
-    1. Describe your business problem or need
-    2. I'll ask clarifying questions to understand your context
-    3. We'll iterate until I have sufficient information
-    4. You'll receive a structured technical proposal
+    **Cómo funciona:**
+    1. Describe tu problema o necesidad de negocio
+    2. Haré preguntas de aclaración para entender tu contexto
+    3. Iteraremos hasta tener información suficiente
+    4. Recibirás una propuesta técnica estructurada
 
-    **Current Phase:** Problem Definition (Agent 1)
+    **Fase Actual:** Definición del Problema (Agente 1)
 
-    Let's get started! Please describe your business problem below.
+    ¡Comencemos! Por favor describe tu problema de negocio abajo.
     """)
 
-    st.info("💡 **Tip:** The more specific you are, the better I can understand your needs. Don't worry about perfection - I'll ask questions to fill in the gaps.")
+    st.info("💡 **Consejo:** Cuanto más específico seas, mejor entenderé tus necesidades. No te preocupes por la perfección - haré preguntas para completar los vacíos de información.")
 
 
 # ==============================================================================
@@ -117,7 +117,7 @@ def render_agent_thinking(thoughts: list[str]) -> None:
     if not thoughts:
         return
 
-    with st.expander("🧠 Agent Thinking (click to expand)", expanded=False):
+    with st.expander("🧠 Pensamiento del Agente (clic para expandir)", expanded=False):
         for thought in thoughts:
             st.markdown(f"- {thought}")
 
@@ -130,8 +130,8 @@ def render_processing_indicator() -> None:
     - Spinner with "Analyzing..." message
     - Info message explaining chat is disabled
     """
-    with st.spinner("🔄 Agent is analyzing..."):
-        st.info("⏸️ Chat is temporarily disabled while the agent processes your input.")
+    with st.spinner("🔄 El agente está analizando..."):
+        st.info("⏸️ El chat está temporalmente deshabilitado mientras el agente procesa tu entrada.")
 
 
 # ==============================================================================
@@ -154,12 +154,12 @@ def render_actor_card(actor: Actor) -> None:
         st.markdown(f"**{actor.name}** - *{actor.role}*")
 
         if actor.interests:
-            st.markdown("*Interests:*")
+            st.markdown("*Intereses:*")
             for interest in actor.interests:
                 st.markdown(f"  - {interest}")
 
         if actor.expectations:
-            st.markdown("*Expectations:*")
+            st.markdown("*Expectativas:*")
             for expectation in actor.expectations:
                 st.markdown(f"  - {expectation}")
 
@@ -178,10 +178,10 @@ def render_actors(actors: list[Actor]) -> None:
     - Actor cards in grid layout (2 columns if possible)
     """
     if not actors:
-        st.info("No actors identified yet.")
+        st.info("No se han identificado actores aún.")
         return
 
-    st.markdown("#### 👥 Identified Actors")
+    st.markdown("#### 👥 Actores Identificados")
 
     # Try to render in 2 columns if screen space allows
     cols = st.columns(2)
@@ -210,12 +210,12 @@ def render_questions(questions: list[str]) -> None:
     if not questions:
         return
 
-    st.markdown("#### ❓ Clarification Questions")
+    st.markdown("#### ❓ Preguntas de Aclaración")
 
     for idx, question in enumerate(questions, 1):
         st.markdown(f"**{idx}.** {question}")
 
-    st.warning("👆 Please answer these questions to help me better understand your needs.")
+    st.warning("👆 Por favor responde estas preguntas para ayudarme a entender mejor tus necesidades.")
 
 
 def render_assumptions(assumptions: list[str]) -> None:
@@ -230,15 +230,15 @@ def render_assumptions(assumptions: list[str]) -> None:
     - Info message explaining assumptions are tentative
     """
     if not assumptions:
-        st.info("No assumptions made yet.")
+        st.info("No se han hecho suposiciones aún.")
         return
 
-    st.markdown("#### 💭 Assumptions Made")
+    st.markdown("#### 💭 Suposiciones Realizadas")
 
     for assumption in assumptions:
         st.markdown(f"- {assumption}")
 
-    st.info("ℹ️ These assumptions are based on the context provided. Please correct me if any of these are inaccurate!")
+    st.info("ℹ️ Estas suposiciones están basadas en el contexto proporcionado. ¡Por favor corrígeme si alguna de estas es inexacta!")
 
 
 # ==============================================================================
@@ -261,20 +261,20 @@ def render_system_inputs_outputs(inputs: list[str], outputs: list[str]) -> None:
     col1, col2 = st.columns(2)
 
     with col1:
-        st.markdown("**📥 System Inputs**")
+        st.markdown("**📥 Entradas del Sistema**")
         if inputs:
             for inp in inputs:
                 st.markdown(f"- {inp}")
         else:
-            st.markdown("*No inputs identified yet*")
+            st.markdown("*No se han identificado entradas aún*")
 
     with col2:
-        st.markdown("**📤 System Outputs**")
+        st.markdown("**📤 Salidas del Sistema**")
         if outputs:
             for out in outputs:
                 st.markdown(f"- {out}")
         else:
-            st.markdown("*No outputs identified yet*")
+            st.markdown("*No se han identificado salidas aún*")
 
 
 def render_problem_context(context: dict[str, Any]) -> None:
@@ -289,38 +289,38 @@ def render_problem_context(context: dict[str, Any]) -> None:
     - Scope boundaries as columns (in-scope, out-of-scope, unclear)
     """
     if not context:
-        st.info("No problem context available yet.")
+        st.info("No hay contexto del problema disponible aún.")
         return
 
-    st.markdown("#### 📋 Problem Context")
+    st.markdown("#### 📋 Contexto del Problema")
 
     # Summary and objective
     summary = context.get("problem_summary", "N/A")
     objective = context.get("business_objective", "N/A")
 
-    st.markdown(f"**Summary:** {summary}")
-    st.markdown(f"**Business Objective:** {objective}")
+    st.markdown(f"**Resumen:** {summary}")
+    st.markdown(f"**Objetivo de Negocio:** {objective}")
 
     # Scope boundaries
     boundaries = context.get("scope_boundaries", {})
     if boundaries:
-        st.markdown("**Scope Boundaries:**")
+        st.markdown("**Límites del Alcance:**")
 
         col1, col2, col3 = st.columns(3)
 
         with col1:
-            st.markdown("✅ **In Scope:**")
-            for item in boundaries.get("in_scope", ["*None identified*"]):
+            st.markdown("✅ **Dentro del Alcance:**")
+            for item in boundaries.get("in_scope", ["*Ninguno identificado*"]):
                 st.markdown(f"- {item}")
 
         with col2:
-            st.markdown("❌ **Out of Scope:**")
-            for item in boundaries.get("out_of_scope", ["*None identified*"]):
+            st.markdown("❌ **Fuera del Alcance:**")
+            for item in boundaries.get("out_of_scope", ["*Ninguno identificado*"]):
                 st.markdown(f"- {item}")
 
         with col3:
-            st.markdown("❓ **Unclear:**")
-            for item in boundaries.get("unclear", ["*None identified*"]):
+            st.markdown("❓ **Poco Claro:**")
+            for item in boundaries.get("unclear", ["*Ninguno identificado*"]):
                 st.markdown(f"- {item}")
 
 
@@ -336,24 +336,24 @@ def render_state_summary(state: ProposalGenerationState) -> None:
     - Tabs: Overview, Actors, Inputs/Outputs, Context, Assumptions
     """
     if not state:
-        st.warning("⚠️ No state available yet.")
+        st.warning("⚠️ No hay estado disponible aún.")
         return
 
     tab1, tab2, tab3, tab4, tab5 = st.tabs([
-        "📊 Overview",
-        "👥 Actors",
-        "🔄 Inputs/Outputs",
-        "📋 Context",
-        "💭 Assumptions"
+        "📊 Resumen",
+        "👥 Actores",
+        "🔄 Entradas/Salidas",
+        "📋 Contexto",
+        "💭 Suposiciones"
     ])
 
     with tab1:
-        st.markdown("#### Current State Overview")
-        st.markdown(f"**Iteration:** {state.get('iteration_count', 0)}")
-        st.markdown(f"**Ready for next phase:** {state.get('ready_for_next_phase', False)}")
-        st.markdown(f"**Number of actors:** {len(state.get('actors', []))}")
-        st.markdown(f"**Number of questions:** {len(state.get('clarification_questions', []))}")
-        st.markdown(f"**Number of assumptions:** {len(state.get('assumptions', []))}")
+        st.markdown("#### Resumen del Estado Actual")
+        st.markdown(f"**Iteración:** {state.get('iteration_count', 0)}")
+        st.markdown(f"**Listo para siguiente fase:** {state.get('ready_for_next_phase', False)}")
+        st.markdown(f"**Número de actores:** {len(state.get('actors', []))}")
+        st.markdown(f"**Número de preguntas:** {len(state.get('clarification_questions', []))}")
+        st.markdown(f"**Número de suposiciones:** {len(state.get('assumptions', []))}")
 
     with tab2:
         render_actors(state.get("actors", []))
@@ -415,7 +415,7 @@ def render_technical_solution_details(solution: TechnicalSolution) -> None:
             for mitigation in solution.risk_mitigations:
                 st.markdown(
                     f"**{mitigation['mitigation']}**\n"
-                    f"- *Addresses*: {mitigation['addresses']}"
+                    f"- *Aborda*: {mitigation['addresses']}"
                 )
 
         # Mermaid Diagram
@@ -606,10 +606,10 @@ def render_initial_input() -> str:
     - Large text area
     - Submit button
     """
-    st.markdown("### 📝 Describe Your Problem")
+    st.markdown("### 📝 Describe tu Problema")
     user_input = st.text_area(
-        "What business problem or need would you like help with?",
-        placeholder="Example: I need a system to manage inventory for my retail stores...",
+        "¿Qué problema o necesidad de negocio te gustaría ayuda con?",
+        placeholder="Ejemplo: Necesito un sistema para gestionar el inventario de mis tiendas retail...",
         height=150,
         key="initial_input"
     )
@@ -667,7 +667,7 @@ def render_final_proposal(proposal: FinalProposal) -> None:
     - Download button for copying/exporting
     """
     if not proposal or not proposal.markdown_content:
-        st.warning("⚠️ No final proposal available yet.")
+        st.warning("⚠️ No hay propuesta final disponible aún.")
         return
 
     # Success message

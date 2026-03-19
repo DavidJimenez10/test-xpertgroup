@@ -130,7 +130,7 @@ def execute_workflow_stream(state: ProposalGenerationState) -> Generator[dict, N
     workflow = st.session_state.workflow
 
     if workflow is None:
-        st.error("⚠️ Workflow not initialized. Please check your API key configuration.")
+        st.error("⚠️ Flujo de trabajo no inicializado. Por favor verifica tu configuración de API key.")
         return
 
     try:
@@ -161,11 +161,11 @@ def handle_initial_submission(user_input: str) -> None:
     - Update session state
     """
     if not user_input or not user_input.strip():
-        st.warning("⚠️ Please enter a problem description before submitting.")
+        st.warning("⚠️ Por favor ingresa una descripción del problema antes de enviar.")
         return
 
     if st.session_state.workflow is None:
-        st.error("⚠️ Workflow not initialized. Cannot process input.")
+        st.error("⚠️ Flujo de trabajo no inicializado. No se puede procesar la entrada.")
         return
 
     # Add user message to chat
@@ -180,7 +180,7 @@ def handle_initial_submission(user_input: str) -> None:
     logger.info(f"Starting iteration {st.session_state.iteration_count}/{settings.max_feedback_iterations}")
 
     # Execute workflow and collect updates
-    with st.spinner("🔄 Agent is analyzing your input..."):
+    with st.spinner("🔄 El agente está analizando tu entrada..."):
         try:
             for state_update in execute_workflow_stream(initial_state):
                 # Extract the actual state from the update
@@ -229,7 +229,7 @@ def handle_initial_submission(user_input: str) -> None:
         # Add agent message with questions
         if questions:
             question_text = "\n".join([f"{i+1}. {q}" for i, q in enumerate(questions)])
-            agent_message = f"Thank you for your input! To better understand your needs, I have a few questions:\n\n{question_text}"
+            agent_message = f"¡Gracias por tu información! Para entender mejor tus necesidades, tengo algunas preguntas:\n\n{question_text}"
             st.session_state.messages.append({
                 "role": "agent",
                 "content": agent_message
@@ -238,7 +238,7 @@ def handle_initial_submission(user_input: str) -> None:
         # Analysis complete without feedback needed
         st.session_state.awaiting_feedback = False
         logger.info(f"Analysis complete after {st.session_state.iteration_count} iterations")
-        st.success("✅ Analysis complete!")
+        st.success("✅ ¡Análisis completado!")
 
 
 def handle_phase2_transition() -> None:
@@ -360,7 +360,7 @@ def handle_feedback_submission(feedback: str) -> None:
     logger.info(f"Starting iteration {st.session_state.iteration_count}/{settings.max_feedback_iterations}")
 
     # Execute workflow ONCE with updated state
-    with st.spinner("🔄 Agent is incorporating your feedback..."):
+    with st.spinner("🔄 El agente está incorporando tu feedback..."):
         try:
             for state_update in execute_workflow_stream(updated_state):
                 if state_update:
@@ -396,7 +396,7 @@ def handle_feedback_submission(feedback: str) -> None:
         # Add agent message with new questions
         if questions:
             question_text = "\n".join([f"{i+1}. {q}" for i, q in enumerate(questions)])
-            agent_message = f"Thank you for the clarification! I have a few more questions:\n\n{question_text}"
+            agent_message = f"¡Gracias por la aclaración! Tengo algunas preguntas más:\n\n{question_text}"
             st.session_state.messages.append({
                 "role": "agent",
                 "content": agent_message
@@ -484,7 +484,7 @@ def handle_solution_feedback_submission(feedback: str) -> None:
     logger.info(f"Starting Phase 2 iteration {st.session_state.iteration_count}/{settings.max_feedback_iterations}")
 
     # Re-execute workflow (orchestrator routes to technical_solver)
-    with st.spinner("🔄 Agent is incorporating your solution feedback..."):
+    with st.spinner("🔄 El agente está incorporando tu feedback de la solución..."):
         try:
             for state_update in execute_workflow_stream(st.session_state.current_state):
                 if state_update:
@@ -573,7 +573,7 @@ def main() -> None:
 
     # Page config
     st.set_page_config(
-        page_title="Technical Proposal Generator",
+        page_title="Generador de Propuestas Técnicas",
         page_icon="🤖",
         layout="wide",
         initial_sidebar_state="expanded"
@@ -622,7 +622,7 @@ def main() -> None:
             st.info("⏳ Esperando información...")
             
     # Main content area
-    st.title("🤖 Technical Proposal Generator")
+    st.title("🤖 Generador de Propuestas Técnicas")
 
     # Welcome screen or chat interface
     if not st.session_state.messages:
@@ -634,7 +634,7 @@ def main() -> None:
         col1, col2, col3 = st.columns([1, 2, 1])
 
         with col2:
-            if st.button("🚀 Start Analysis", type="primary", use_container_width=True):
+            if st.button("🚀 Iniciar Análisis", type="primary", use_container_width=True):
                 handle_initial_submission(user_input)
                 st.rerun()
 
