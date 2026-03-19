@@ -16,11 +16,8 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from backend.config import settings
-from backend.logs_config import (
-    get_agent_logger,
-    log_agent_thought,
-    log_state_transition,
-)
+from backend.logs_config import (get_agent_logger, log_agent_thought,
+                                 log_state_transition)
 from backend.state import FinalProposal, ProposalGenerationState
 
 
@@ -267,25 +264,21 @@ class FormatterAgent:
         Returns:
             Cleaned Markdown content
         """
-        self.logger.debug(f"Parsing LLM response (length: {len(response_text) if response_text else 0})")
-
         if not response_text:
             self.logger.error("LLM returned empty response!")
             return ""
 
-        # Try to extract Markdown from code blocks (in case LLM wraps it)
-        import re
+        text = response_text.strip()
+        self.logger.debug(f"Parsing LLM response (length: {len(text)})")
 
-        # Look for ```markdown ... ``` or ``` ... ```
-        markdown_match = re.search(r"```(?:markdown)?\s*(.*?)\s*```", response_text, re.DOTALL)
-        if markdown_match:
-            content = markdown_match.group(1).strip()
-            self.logger.debug(f"Extracted Markdown from code block: {len(content)} chars")
-            return content
+        # Si el LLM envolvió TODO el texto en un bloque markdown, lo limpiamos.
+        if text.startswith("```markdown") and text.endswith("```"):
+            text = text[11:-3].strip() # Quita ```markdown del inicio y ``` del final
+        elif text.startswith("```") and text.endswith("```"):
+            text = text[3:-3].strip()  # Quita ``` del inicio y final
 
-        # If no code blocks, return the whole response
-        self.logger.debug(f"Returning raw LLM response as Markdown: {len(response_text.strip())} chars")
-        return response_text.strip()
+        self.logger.debug(f"Returning Markdown content: {len(text)} chars")
+        return text
 
     def _get_fallback_prompt(self) -> str:
         """

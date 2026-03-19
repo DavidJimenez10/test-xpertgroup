@@ -62,8 +62,8 @@ You will receive a JSON object with:
 
 # OUTPUT FORMAT
 
-Your response must be a complete Markdown document with the following structure:
-
+Your response must be a complete Markdown document matching the following structure exactly.
+CRITICAL: DO NOT wrap your entire response in a markdown code block (```markdown). Just return the raw markdown text directly.
 ```markdown
 # [Professional Title Based on Problem Context]
 

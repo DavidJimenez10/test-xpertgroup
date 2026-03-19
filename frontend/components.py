@@ -5,11 +5,14 @@ This module provides reusable UI components for rendering the
 Technical Proposal Generator interface. All components follow
 the passive interface pattern - they only display data, no business logic.
 """
-
+import base64
+import re
 import sys
+import zlib
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
+import requests
 import streamlit as st
 
 # Add project root to Python path for absolute imports
@@ -438,40 +441,57 @@ def render_mermaid_diagram(diagram_code: str) -> None:
     - Interactive Mermaid diagram rendered as HTML image
     - Fallback to code block if rendering fails
     """
-    import urllib.parse
+    # 1. Extraer SOLO el código Mermaid usando Expresiones Regulares
+    # Previene errores si el LLM incluyó texto explicativo antes o después del bloque
+    match = re.search(r"```(?:mermaid)?(.*?)```", diagram_code, re.DOTALL | re.IGNORECASE)
+    if match:
+        clean_code = match.group(1).strip()
+    else:
+        # Fallback por si el LLM no usó las etiquetas de markdown
+        clean_code = diagram_code.replace("```mermaid", "").replace("```", "").strip()
+    
+    if not clean_code:
+        st.warning("⚠️ El código del diagrama está vacío.")
+        return
 
-    # Try interactive rendering using mermaid.ink
     try:
-        # URL encode the diagram code
-        encoded_diagram = urllib.parse.quote(diagram_code)
+        # 2. Compresión zlib y codificación base64 url-safe
+        compressed = zlib.compress(clean_code.encode('utf-8'), 9)
+        encoded_diagram = base64.urlsafe_b64encode(compressed).decode('ascii')
+        
+        # 3. Construir la URL apuntando al renderizador. 
+        # (Nota: Puedes cambiar 'svg' por 'png' si prefieres un formato estático puro)
+        kroki_url = f"https://kroki.io/mermaid/svg/{encoded_diagram}"
 
-        # Generate mermaid.ink URL
-        # Using the SVG API for better quality
-        mermaid_url = f"https://mermaid.ink/img/{encoded_diagram}"
+        
+        
+        # 4. Obtener la imagen vía requests (La forma más segura para Streamlit)
+        # Esto evita que st.image() falle al intentar adivinar la extensión desde la URL
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        }
+        response = requests.get(kroki_url,headers=headers)
+        
+        if response.status_code == 200:
+            # st.image soporta inyectar los bytes directamente
+            st.image(
+                response.content,
+                caption="Diagrama de Arquitectura (Generado con Kroki/Mermaid)",
+                use_container_width=True
+            )
+        else:
+            # Si el código Mermaid tiene errores de sintaxis, Kroki devolverá un HTTP 400
+            st.error(f"❌ Error al renderizar (HTTP {response.status_code}). Es posible que el código Mermaid tenga errores de sintaxis.")
 
-        # Render as HTML image
-        st.image(
-            mermaid_url,
-            caption="Diagrama de Arquitectura (generado con Mermaid)",
-            use_container_width=True
-        )
-
-        # Also show the code in an expander for users who want to copy/edit it
+        # 5. Mostrar código fuente desplegable para que el usuario pueda copiarlo/editarlo
         with st.expander("📋 Ver código Mermaid (clic para copiar/editar)"):
-            st.code(diagram_code, language="mermaid")
+            st.code(clean_code, language="mermaid")
 
     except Exception as e:
-        # Fallback to code block if interactive rendering fails
-        st.warning(f"⚠️ No se pudo renderizar el diagrama interactivamente: {str(e)}")
-        st.info("ℹ️ Mostrando el código del diagrama en su lugar:")
-
-        # Wrap in mermaid code block for markdown rendering
-        mermaid_md = f"""
-```mermaid
-{diagram_code}
-```
-        """
-        st.markdown(mermaid_md, unsafe_allow_html=True)
+        # Fallback en caso de errores de red o descompresión
+        st.warning(f"⚠️ No se pudo conectar con el servicio de diagramas: {str(e)}")
+        st.info("ℹ️ Mostrando el código fuente del diagrama en su lugar:")
+        st.code(clean_code, language="mermaid")
 
 
 def render_solution_questions(questions: list[str]) -> str:
@@ -598,7 +618,7 @@ def render_initial_input() -> str:
 
 
 def render_feedback_input(
-    handler: callable, # Quitamos 'questions' de los argumentos
+    handler: Callable, # Quitamos 'questions' de los argumentos
     placeholder: str = "Escribe tu respuesta aquí...",
     submit_label: str = "Enviar Respuesta"
 ) -> None:
@@ -654,8 +674,32 @@ def render_final_proposal(proposal: FinalProposal) -> None:
     st.success("✅ **Propuesta Técnica Generada Exitosamente!**")
     st.markdown("---")
 
-    # Render the Markdown document
-    st.markdown(proposal.markdown_content)
+    # =========================================================================
+    # NUEVA LÓGICA: Separar el texto Markdown del código Mermaid
+    # =========================================================================
+    content = proposal.markdown_content
+    
+    # Expresión regular para encontrar bloques de código Mermaid
+    # Captura todo lo que está dentro de ```mermaid y ```
+    mermaid_pattern = re.compile(r'```mermaid\s*(.*?)\s*```', re.DOTALL | re.IGNORECASE)
+    
+    # re.split divide el texto. Los textos normales quedarán en índices pares (0, 2, 4...)
+    # y el código Mermaid capturado quedará en los índices impares (1, 3, 5...)
+    parts = mermaid_pattern.split(content)
+    
+    for i, part in enumerate(parts):
+        if not part.strip():
+            continue  # Saltar fragmentos vacíos
+            
+        if i % 2 == 0:
+            # Índice par: Es Markdown normal
+            st.markdown(part)
+        else:
+            # Índice impar: Es el código de Mermaid puro
+            # Usamos tu función existente que renderiza la imagen vía mermaid.ink
+            render_mermaid_diagram(part.strip())
+            
+    # =========================================================================
 
     # Add export options
     st.markdown("---")
