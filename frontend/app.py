@@ -28,12 +28,11 @@ sys.path.insert(0, str(project_root))
 # Load environment variables from .env file
 load_dotenv()
 
-from components import (render_actors, render_agent_thinking,
-                        render_assumptions, render_feedback_input,
-                        render_final_proposal, render_initial_input,
-                        render_iteration_progress, render_message_history,
-                        render_phase_status, render_problem_context,
-                        render_questions, render_solution_questions,
+from components import (render_actors, render_assumptions,
+                        render_feedback_input, render_final_proposal,
+                        render_initial_input, render_iteration_progress,
+                        render_message_history, render_phase_status,
+                        render_problem_context, render_solution_questions,
                         render_state_summary,
                         render_technical_solution_details,
                         render_welcome_message)
@@ -583,59 +582,45 @@ def main() -> None:
     # Initialize session state
     init_session_state()
 
-    # Sidebar with controls and info
+# Sidebar with controls and info
     with st.sidebar:
-        st.title("⚙️ Controls")
+        st.title("⚙️ Controles")
 
         # Reset button
-        if st.button("🔄 Start Over", use_container_width=True):
+        if st.button("🔄 Comenzar de Nuevo", use_container_width=True):
             handle_reset()
             st.rerun()
 
         st.markdown("---")
 
         # Phase status
-        st.markdown("### Progress")
+        st.markdown("### 📍 Estado Actual")
         current_state = st.session_state.get("current_state")
         if current_state:
-            # Dynamic phase display from state
             current_phase = current_state.get("current_phase", "phase_1")
 
             if current_phase == "phase_1":
-                phase_name = "Problem Definition"
+                phase_name = "Definición del Problema"
                 phase_icon = "📝"
             elif current_phase == "phase_2":
-                phase_name = "Technical Solution"
+                phase_name = "Solución Técnica"
                 phase_icon = "🏗️"
             else:
-                phase_name = "Formatting"
+                phase_name = "Propuesta Final"
                 phase_icon = "📄"
 
             ready = current_state.get("ready_for_next_phase", False)
             render_phase_status(f"{phase_icon} {phase_name}", ready)
 
+            st.markdown("<br>", unsafe_allow_html=True)
+            
             # Iteration progress
             iteration = current_state.get("iteration_count", 0)
             max_iter = settings.max_feedback_iterations
             render_iteration_progress(iteration, max_iter)
         else:
-            st.info("⏳ Waiting for input...")
-
-        st.markdown("---")
-
-        # Agent thinking display
-        if st.session_state.agent_thoughts:
-            with st.expander("🧠 Agent Thinking Log"):
-                for thought in st.session_state.agent_thoughts:
-                    st.markdown(f"- {thought}")
-
-        st.markdown("---")
-
-        # Configuration info
-        st.markdown("### ℹ️ Configuration")
-        st.markdown(f"**Max Iterations:** {settings.max_feedback_iterations}")
-        st.markdown(f"**Log Level:** {settings.log_level}")
-
+            st.info("⏳ Esperando información...")
+            
     # Main content area
     st.title("🤖 Technical Proposal Generator")
 
@@ -659,33 +644,23 @@ def main() -> None:
 
         st.markdown("---")
 
-        # Input area based on state
+# Input area based on state
         if st.session_state.awaiting_feedback:
-            # Show feedback input
             current_state = st.session_state.current_state
             current_phase = current_state.get("current_phase", "phase_1") if current_state else "phase_1"
 
-            # Get questions based on phase
             if current_phase == "phase_2":
-                solution = current_state.get("technical_solution")
-                questions = solution.solution_questions if solution else []
                 handler = handle_solution_feedback_submission
                 placeholder = "Proporciona tu feedback sobre la solución técnica..."
                 submit_label = "Enviar Feedback de Solución"
             else:
-                questions = current_state.get("clarification_questions", [])
                 handler = handle_feedback_submission
-                placeholder = "Escribe tu feedback aquí..."
+                placeholder = "Escribe tus respuestas aquí..."
                 submit_label = "Enviar Respuestas"
 
-            # Show questions if any
-            if questions:
-                if current_phase == "phase_1":
-                    render_questions(questions)
-                # Phase 2 questions are shown by the handler in chat messages
-
-            # Render feedback input with new signature
-            render_feedback_input(questions, handler, placeholder, submit_label)
+            # NOTA: Ya no llamamos a render_questions() porque las preguntas ya están en el historial del chat
+            render_feedback_input(handler, placeholder, submit_label)
+            
         else:
             # Show final state summary
             if st.session_state.current_state:
@@ -694,74 +669,57 @@ def main() -> None:
 
                 st.markdown("---")
 
-                # Phase 2 Technical Solution Display
-                if current_phase == "phase_2":
-                    solution = current_state.get("technical_solution")
-
-                    if solution and solution.architecture_summary:
-                        st.markdown("### 🏗️ Solución Técnica")
-
-                        # Show expander with technical details
-                        with st.expander("🔍 Ver Detalles de Solución Técnica", expanded=False):
-                            render_technical_solution_details(solution)
-
-                        # Show completion message if ready
-                        if current_state.get("ready_for_next_phase"):
-                            st.success(
-                                "✅ Solución técnica completada. "
-                                "Avanzando automáticamente a Fase 3 (Formatter)..."
-                            )
-
                 # Phase 3 Final Proposal Display
                 if current_phase == "phase_3":
                     final_proposal = current_state.get("final_proposal")
 
                     if final_proposal and final_proposal.markdown_content:
-                        st.markdown("### 📄 Propuesta Final")
                         render_final_proposal(final_proposal)
 
                         st.markdown("---")
+                        st.markdown("### 🔍 Detalles del Análisis")
 
-                        # Add expanders for detailed information from Phase 1 and Phase 2
-                        st.markdown("### 🔍 Detalles Adicionales")
-
-                        # Phase 1: Problem Context Details
+                        # Expanders limpios para no saturar la vista final
                         problem_context = current_state.get("problem_context")
                         if problem_context:
-                            with st.expander("📋 Ver Contexto del Problema (Fase 1)", expanded=False):
+                            with st.expander("📋 Ver Contexto del Problema (Fase 1)"):
                                 render_problem_context(problem_context)
+                                render_actors(current_state.get("actors", []))
+                                render_assumptions(current_state.get("assumptions", []))
 
-                                # Also show actors if available
-                                actors = current_state.get("actors")
-                                if actors:
-                                    st.markdown("#### 👥 Actores Identificados")
-                                    render_actors(actors)
-
-                                # Show assumptions if available
-                                assumptions = current_state.get("assumptions")
-                                if assumptions:
-                                    st.markdown("#### 💭 Suposiciones")
-                                    render_assumptions(assumptions)
-
-                        # Phase 2: Technical Solution Details
                         technical_solution = current_state.get("technical_solution")
                         if technical_solution:
-                            with st.expander("🔧 Ver Detalles de Solución Técnica (Fase 2)", expanded=False):
+                            with st.expander("🔧 Ver Detalles de Solución Técnica (Fase 2)"):
                                 render_technical_solution_details(technical_solution)
 
-                # Phase 1 Problem Definition
-                st.markdown("### 📊 Final Problem Definition")
-                render_state_summary(current_state)
+                # Phase 2 Technical Solution Display
+                elif current_phase == "phase_2":
+                    solution = current_state.get("technical_solution")
+                    if solution and solution.architecture_summary:
+                        st.markdown("### 🏗️ Solución Técnica")
+                        render_technical_solution_details(solution)
 
-                if current_phase == "phase_1":
-                    st.success("🎉 Problem definition phase complete! Ready for next phase (coming soon).")
+                        if current_state.get("ready_for_next_phase"):
+                            st.success("✅ Solución técnica completada. Generando documento final...")
+                    
+                    # Mostrar resumen de estado solo en fase 1 y 2
+                    st.markdown("---")
+                    st.markdown("### 📊 Resumen del Análisis")
+                    render_state_summary(current_state)
+
+                # Phase 1 Problem Definition Display
+                elif current_phase == "phase_1":
+                    st.markdown("### 📊 Resumen del Problema")
+                    render_state_summary(current_state)
+                    if current_state.get("ready_for_next_phase"):
+                        st.success("🎉 ¡Fase de definición completada! Avanzando al diseño técnico...")
 
     # Footer
-    st.markdown("---")
+    st.markdown("<br><br><hr>", unsafe_allow_html=True)
     st.markdown(
         """
         <div style='text-align: center; color: gray; font-size: 0.8em;'>
-            Powered by LangGraph & Streamlit | Phase 1 (Problem Definer)
+            Powered by LangGraph & Streamlit | Generador de Propuestas Técnicas
         </div>
         """,
         unsafe_allow_html=True

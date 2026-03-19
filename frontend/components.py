@@ -16,7 +16,8 @@ import streamlit as st
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
-from backend.state import Actor, FinalProposal, ProposalGenerationState, TechnicalSolution
+from backend.state import (Actor, FinalProposal, ProposalGenerationState,
+                           TechnicalSolution)
 
 # ==============================================================================
 # WELCOME COMPONENTS
@@ -32,7 +33,6 @@ def render_welcome_message() -> None:
     - Agent capabilities overview
     - Instructions for getting started
     """
-    st.title("🤖 Technical Proposal Generator")
     st.markdown("""
     Welcome! I'm your AI-powered senior consultant. I'll help you transform
     ambiguous business needs into structured technical proposals.
@@ -68,20 +68,11 @@ def render_chat_message(role: str, content: str) -> None:
     - User messages: Blue bubble, right-aligned
     - Agent messages: Green bubble, left-aligned
     """
-    if role == "user":
-        st.markdown(f"""
-        <div style="background-color: #e3f2fd; padding: 1rem; border-radius: 10px;
-                    margin: 0.5rem 0; text-align: right;">
-            <strong>You:</strong><br/>{content}
-        </div>
-        """, unsafe_allow_html=True)
-    else:
-        st.markdown(f"""
-        <div style="background-color: #e8f5e9; padding: 1rem; border-radius: 10px;
-                    margin: 0.5rem 0;">
-            <strong>🤖 Agent:</strong><br/>{content}
-        </div>
-        """, unsafe_allow_html=True)
+    # Asignar un avatar dependiendo del rol
+    avatar = "🤖" if role == "agent" else "👤"
+    
+    with st.chat_message(role, avatar=avatar):
+        st.markdown(content)
 
 
 def render_message_history(messages: list[dict[str, str]]) -> None:
@@ -94,10 +85,10 @@ def render_message_history(messages: list[dict[str, str]]) -> None:
     Display:
     - Scrollable container with all messages in chronological order
     """
-    st.markdown("### 💬 Conversation")
+    st.markdown("### 💬 Conversación")
 
     if not messages:
-        st.info("No messages yet. Start by describing your problem!")
+        st.info("Aún no hay mensajes. ¡Comienza describiendo tu problema!")
         return
 
     for msg in messages:
@@ -551,14 +542,14 @@ def render_iteration_progress(current: int, max_iter: int) -> None:
     """
     percentage = min(current / max_iter, 1.0)
 
-    st.markdown(f"**Iteration Progress:** {current} / {max_iter}")
-
+    st.markdown(f"**Progreso de Análisis:** {current} / {max_iter}")
     st.progress(percentage)
 
     if current >= max_iter:
-        st.error("⚠️ Maximum iteration limit reached!")
+        # Cambiado de st.error a st.info para no asustar al usuario
+        st.info("✨ Información suficiente recopilada. Avanzando a la siguiente fase.")
     elif current >= max_iter * 0.8:
-        st.warning(f"⚠️ Approaching iteration limit ({current}/{max_iter})")
+        st.caption("Últimas preguntas de refinamiento...")
 
 
 def render_phase_status(phase: str, ready: bool) -> None:
@@ -607,39 +598,20 @@ def render_initial_input() -> str:
 
 
 def render_feedback_input(
-    questions: list[str],
-    handler: callable,
-    placeholder: str = "Escribe tu feedback aquí...",
-    submit_label: str = "Enviar Feedback"
+    handler: callable, # Quitamos 'questions' de los argumentos
+    placeholder: str = "Escribe tu respuesta aquí...",
+    submit_label: str = "Enviar Respuesta"
 ) -> None:
-    """
-    Render feedback input form.
-
-    Args:
-        questions: List of questions to display
-        handler: Function to call when form submitted
-        placeholder: Textarea placeholder text
-        submit_label: Submit button label
-
-    Display:
-    - Questions display (if any)
-    - Textarea for feedback
-    - Submit button
-    """
-    st.markdown("### 📝 Feedback")
-
-    # Display questions
-    if questions:
-        for i, question in enumerate(questions, 1):
-            st.markdown(f"**{i}.** {question}")
+    """Render feedback input form without repeating questions."""
+    st.markdown("### 📝 Tu Respuesta")
 
     # Feedback textarea
     st.text_area(
-        label="Tu Respuesta",
+        label="Detalla tu respuesta para ayudar al agente",
+        label_visibility="collapsed", # Oculta el label para un diseño más limpio
         key="feedback_input",
         placeholder=placeholder,
-        height=150,
-        help="Sé específico para ayudar al agente a mejorar la propuesta"
+        height=150
     )
 
     # Submit button
@@ -651,7 +623,7 @@ def render_feedback_input(
 
     if submit_button:
         if not st.session_state.feedback_input:
-            st.warning("⚠️ Por favor proporciona tu feedback antes de enviar.")
+            st.warning("⚠️ Por favor proporciona tu respuesta antes de enviar.")
         else:
             handler(st.session_state.feedback_input)
             st.rerun()
