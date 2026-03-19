@@ -13,7 +13,6 @@ import logging
 from typing import Literal
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph import END, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
@@ -21,7 +20,7 @@ from backend.agents.formatter import create_formatter_node
 from backend.agents.problem_definer import ProblemDefinerAgent
 from backend.agents.technical_solver import create_technical_solver_node
 from backend.config import settings
-from backend.logs_config import get_agent_logger, log_state_transition
+from backend.logs_config import get_agent_logger
 from backend.state import ProposalGenerationState
 
 # =============================================================================

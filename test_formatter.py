@@ -13,7 +13,7 @@ project_root = Path(__file__).parent
 sys.path.insert(0, str(project_root))
 
 from backend.agents.formatter import FormatterAgent
-from backend.state import Actor, FinalProposal, ProposalGenerationState, TechnicalSolution
+from backend.state import Actor, FinalProposal, TechnicalSolution
 
 
 def test_formatter_basic():
@@ -165,12 +165,12 @@ The system implements a classic 3-tier web architecture:
         if result_state.get("current_phase") != "phase_3":
             print(f"\n⚠️ WARNING: current_phase is {result_state.get('current_phase')}, expected 'phase_3'")
         else:
-            print(f"\n✅ State updated correctly: current_phase = 'phase_3'")
+            print("\n✅ State updated correctly: current_phase = 'phase_3'")
 
         if not result_state.get("ready_for_next_phase"):
-            print(f"\n⚠️ WARNING: ready_for_next_phase is False, expected True")
+            print("\n⚠️ WARNING: ready_for_next_phase is False, expected True")
         else:
-            print(f"✅ State updated correctly: ready_for_next_phase = True")
+            print("✅ State updated correctly: ready_for_next_phase = True")
 
         print("\n" + "=" * 60)
         print("✅ TEST PASSED: Formatter agent works correctly!")
